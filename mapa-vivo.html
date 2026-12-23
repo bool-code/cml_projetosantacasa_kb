@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Base de Conhecimento: fluxos de dados</title>
+<script>
+/* Motor mínimo do modelo das páginas ({{valor}}, sc-for, sc-if), sem dependências
+   e sem pedidos externos. Permite abrir os esboços a partir de file://. */
+(function () {
+  var st = document.createElement('style'); st.textContent = 'x-dc{display:none}'; document.head.appendChild(st);
+  function DCLogic(p) { this.props = p || {}; this.state = this.state || {}; }
+  DCLogic.prototype.setState = function (o) {
+    this.state = Object.assign({}, this.state, typeof o === 'function' ? o(this.state) : o);
+    var c = this; if (!c._q) { c._q = true; Promise.resolve().then(function () { c._q = false; c._r(); }); }
+  };
+  DCLogic.prototype.forceUpdate = function () { this.setState({}); };
+  function get(s, path) {
+    path = path.trim(); if (path === 'true') return true; if (path === 'false') return false;
+    return path.split('.').reduce(function (o, k) { return o == null ? undefined : o[k]; }, s);
+  }
+  function val(str, s) {
+    var m = str.match(/^\{\{([^}]+)\}\}$/); if (m) return get(s, m[1]);
+    return str.replace(/\{\{([^}]+)\}\}/g, function (_, p) { var v = get(s, p); return v == null ? '' : v; });
+  }
+  function build(nodes, s, out) {
+    nodes.forEach(function (n) {
+      if (n.nodeType === 3) { var t = val(n.nodeValue, s); if (t == null) t = ''; if (/^\s*$/.test(n.nodeValue) && /\n/.test(n.nodeValue)) return; out.push({ text: String(t) }); return; }
+      if (n.nodeType !== 1) return;
+      var tag = n.localName, kids = Array.prototype.slice.call(n.childNodes);
+      if (tag === 'helmet') return;
+      if (tag === 'sc-if') { if (val(n.getAttribute('value'), s)) build(kids, s, out); return; }
+      if (tag === 'sc-for') {
+        var as = n.getAttribute('as');
+        (val(n.getAttribute('list'), s) || []).forEach(function (it, i) { var q = Object.create(s); q[as] = it; q.$index = i; build(kids, q, out); }); return;
+      }
+      var a = {}; Array.prototype.forEach.call(n.attributes, function (x) { a[x.name] = val(x.value, s); });
+      var ch = []; build(kids, s, ch); out.push({ tag: tag, ns: n.namespaceURI, a: a, ch: ch });
+    });
+    return out;
+  }
+  function make(v) {
+    if (v.text != null) return document.createTextNode(v.text);
+    var e = document.createElementNS(v.ns, v.tag); attrs(e, {}, v.a); e._a = v.a; kidsOf(e, v.ch); return e;
+  }
+  function attrs(e, o, a) {
+    Object.keys(o).forEach(function (k) { if (!(k in a)) e.removeAttribute(k); });
+    Object.keys(a).forEach(function (k) {
+      if (k.slice(0, 2) === 'on') { e[k] = a[k] || null; return; }
+      if (a[k] === o[k]) return;
+      if (a[k] === false || a[k] == null) e.removeAttribute(k); else e.setAttribute(k, a[k]);
+    });
+  }
+  function kidsOf(e, ch) {
+    ch.forEach(function (v, i) {
+      var c = e.childNodes[i];
+      if (!c) e.appendChild(make(v));
+      else if (v.text != null) { if (c.nodeType === 3) { if (c.nodeValue !== v.text) c.nodeValue = v.text; } else e.replaceChild(make(v), c); }
+      else if (c.localName !== v.tag) e.replaceChild(make(v), c);
+      else { attrs(c, c._a || {}, v.a); c._a = v.a; kidsOf(c, v.ch); }
+    });
+    while (e.childNodes.length > ch.length) e.removeChild(e.lastChild);
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var x = document.querySelector('x-dc'), sc = document.querySelector('script[data-dc-script]'), h = x.querySelector('helmet');
+    if (h) Array.prototype.slice.call(h.childNodes).forEach(function (n) { document.head.appendChild(n); });
+    var K = new Function('DCLogic', sc.textContent + '\nreturn Component;')(DCLogic);
+    var root = document.createElement('div'), tpl = Array.prototype.slice.call(x.childNodes); document.body.insertBefore(root, x); x.remove();
+    var pr = {}; try { var d = JSON.parse(sc.getAttribute('data-props') || '{}'); Object.keys(d).forEach(function (k) { if (k[0] !== '$') pr[k] = d[k].default; }); } catch (e) {}
+    var c = new K(pr);
+    c._r = function () { kidsOf(root, build(tpl, c.renderVals(), [])); if (c.componentDidUpdate) c.componentDidUpdate(); };
+    kidsOf(root, build(tpl, c.renderVals(), [])); if (c.componentDidMount) c.componentDidMount();
+  });
+})();
+
+</script>
+<script>
+/* Os quatro fluxos. Só dados, tudo inventado: nenhum código de desenho aqui.
+   Para juntar um fluxo, acrescenta-se um objeto a esta lista.
+
+   nos       caixas do mapa (x, y, w, h; tipo: ecra, cartao, linha, bd)
+   fios      curvas entre caixas
+   vals      validações sobre um fio, na posição t (0 a 1)
+   passos    textos comuns; cada cenário diz só o que muda
+   cenarios  a sequência de passos; rota: [fio, de, até]; bloqueia: id da validação
+   cli       a frase da vista de cliente
+   op, regras, dados, falha   a proposta técnica da vista de developer
+   so: 'dev' mostra só na vista de developer; cen: [...] só nesses cenários */
+(function () {
+  var painel = { id: 'painel', tipo: 'ecra', x: 22, y: 112, w: 210, h: 236, dev: 'Portal SPA', cli: 'Atendedor' };
+  var api = { id: 'api', tipo: 'cartao', ico: 'portal', x: 420, y: 176, w: 142, h: 116, dev: 'API do portal', cli: 'Portal' };
+  var pg = { id: 'pg', tipo: 'bd', x: 426, y: 376, w: 168, h: 88, dev: 'PostgreSQL', cli: 'Fichas' };
+  var IDA = 'M232 196 C 290 150 360 150 420 200', VOLTA = 'M420 262 C 360 306 290 306 232 266';
+  var DESCE = 'M488 292 C 464 318 464 344 486 372', SOBE = 'M532 372 C 556 344 556 318 530 292';
+
+  window.FLUXOS = [
+  /* ------------------------------------------------------------ A */
+  { id: 'a', nome: 'Sincronizar', zona: 920, ecra0: '',
+    nos: [
+      { id: 'pg', tipo: 'bd', x: 150, y: 178, w: 190, h: 112, dev: 'PostgreSQL', cli: 'Cópia do portal' },
+      { id: 'sync', tipo: 'cartao', ico: 'ciclo', x: 660, y: 176, w: 142, h: 116, dev: 'Sync job', cli: 'Portal' },
+      { id: 'kb', tipo: 'cartao', ico: 'livro', x: 1036, y: 166, w: 172, h: 136, dev: 'BookStack', cli: 'Fichas originais' },
+      { id: 'rel', tipo: 'linha', ico: 'alerta', x: 430, y: 392, w: 250, h: 62, dev: 'kb_ingestion_report', cli: 'Fichas por corrigir', cen: ['ilegivel'] }],
+    fios: {
+      pede: 'M802 206 C 880 160 960 160 1034 206', traz: 'M1034 266 C 960 312 880 312 804 266',
+      guarda: 'M660 234 C 560 234 450 234 344 234', falha: { d: 'M555.1 256 C 555.1 300 555.1 350 555.1 389', cen: ['ilegivel'] },
+      direto: { d: 'M541 249 C 500 340 330 380 245 294', cen: ['ilegivel'] } },
+    vals: [
+      { id: 1, fio: 'guarda', t: .34, ico: 'g2', cli: 'Lê-se bem?', dev: ['1 Parser', 'secções'], alto: true },
+      { id: 2, fio: 'guarda', t: .75, ico: 'g1', cli: 'Contactos', dev: ['2 Máscara', 'model_text'] }],
+    notas: [[992, 148, 'GET /api/pages'], [245, 118, 'kb_ficha, kb_ficha_section'], [245, 135, 'kb_triage_question, kb_action'], [245, 152, 'kb_action_step, kb_contact'], [360, 372, 'só display_text', ['ilegivel']]],
+    passos: {
+      pede: { t: 'Pedido das fichas alteradas', cli: 'De 15 em 15 minutos: há novidades?', rota: [['pede', 0, 1]], carga: 'linha', para: 'kb',
+        op: 'GET /api/pages?filter[updated_at:gte]=…\nToken só de leitura.',
+        regras: ['Corre de 15 em 15 minutos.', 'À noite, uma reconciliação completa apanha páginas apagadas.', 'Uma linha em kb_sync_run por corrida.'],
+        dados: 'filter[updated_at:gte] =\n  2026-01-05T10:15:00Z',
+        falha: 'BookStack em baixo: a cópia continua a servir, com a data da última atualização à vista.' },
+      traz: { t: 'Página alterada', cli: 'Chega uma ficha alterada.', rota: [['traz', 0, 1]], carga: 'ficha', leva: 'contactos', para: 'sync',
+        op: 'GET /api/pages/{id}\n200 { id, name, html, updated_at }',
+        regras: ['Só se pedem as páginas alteradas.', 'Nada é escrito no BookStack.'],
+        dados: '{ "id": 80,\n  "name": "SVC-080 Apoio a projetos…",\n  "updated_at": "2026-01-05T10:22:00Z" }',
+        falha: 'Página que não responde: fica para a corrida seguinte.' },
+      le: { t: 'Parser', cli: 'A ficha é separada por partes.', rota: [['guarda', 0, .545]], carga: 'ficha', leva: 'contactos', fica: true,
+        op: 'parse(html) → secções, perguntas de triagem, ações, passos, contactos',
+        regras: ['1. Todas as secções obrigatórias presentes.', 'As palavras da ficha não mudam.'],
+        dados: 'parse_status = "ok"\n5 secções, 3 perguntas,\n2 ações, 7 passos, 2 contactos',
+        falha: 'Grava-se só o texto atual, sem partes, e a ficha entra no relatório de ingestão.' },
+      guarda: { t: 'Máscara e gravação', cli: 'A cópia do portal fica atualizada.', rota: [['guarda', .545, 1]], carga: 'ficha', cai: [{ val: 2, chip: 'contactos' }], para: 'pg',
+        op: 'UPSERT kb_ficha, kb_ficha_section, …\nTudo numa transação por ficha.',
+        regras: ['2. display_text: a ficha tal como está escrita.', 'model_text: sem nomes, emails e telefones.', 'Os contactos ficam só em kb_contact.'],
+        dados: 'display_text  "… projetos@exemplo.pt …"\nmodel_text    "…"\nmasked_items  2',
+        falha: 'Rollback, e tenta-se de novo na corrida seguinte.' }
+    },
+    cenarios: [
+      { id: 'alterada', nome: 'Ficha alterada', passos: [{ id: 'pede' }, { id: 'traz' }, { id: 'le' }, { id: 'guarda' }] },
+      { id: 'igual', nome: 'Sem novidades', passos: [{ id: 'pede' },
+        { id: 'traz', t: 'Nenhuma página alterada', cli: 'Nada mudou. A cópia fica como está.', carga: 'vazio', leva: '', op: '200 { "data": [], "total": 0 }', regras: ['A corrida termina aqui.'], dados: 'kb_sync_run:\n  finished_at preenchido, 0 fichas' }] },
+      { id: 'ilegivel', nome: 'Ficha ilegível', passos: [{ id: 'pede' }, { id: 'traz' },
+        { id: 'le', t: 'Parser: falhou', cli: 'O portal não reconhece as partes da ficha.', rota: [['guarda', 0, .11]], bloqueia: 1, dados: 'parse_status = "failed"\nmissing_section = "Ações"' },
+        { id: 'texto', t: 'Só o texto atual', cli: 'Mostra-se o texto atual, sem perguntas guiadas.', rota: [['direto', 0, 1]], carga: 'ficha', leva: 'contactos', dur: 1600, para: 'pg',
+          op: 'UPDATE kb_ficha SET display_html, display_text,\n  parse_status = "failed"', regras: ['O texto novo substitui o anterior: nunca se mostra informação desatualizada.', 'model_text fica vazio: sem partes, não se garante que os contactos ficam de fora.', 'Sem model_text, a ficha nunca segue para o provider.'], dados: 'display_text  texto de hoje, completo\nmodel_text    NULL\nmodo guiado   não', falha: 'Página vazia ou ilegível: a ficha deixa de se mostrar até ser corrigida.' },
+        { id: 'rel', t: 'Relatório de ingestão', cli: 'Fica por corrigir. Até lá, não gera respostas.', rota: [['falha', 0, 1]], carga: 'ficha', para: 'rel',
+          op: 'INSERT kb_ingestion_report', regras: ['Uma linha por ficha e por corrida.', 'Diz a secção em falta.'], dados: 'ficha SVC-080\nparse_status    "failed"\nmissing_section "Ações"', falha: 'Corrigida no BookStack, volta ao normal na corrida seguinte.' }] }]
+  },
+  /* ------------------------------------------------------------ B */
+  { id: 'b', nome: 'Perguntar', zona: 920, ecra0: 'pergunta',
+    nos: [painel, api, pg,
+      { id: 'modelo', tipo: 'cartao', ico: 'modelo', x: 1036, y: 72, w: 172, h: 120, dev: 'Provider', cli: 'Modelo' },
+      { id: 'kb', tipo: 'cartao', ico: 'livro', x: 1036, y: 356, w: 172, h: 108, dev: 'BookStack', cli: '', so: 'dev', fraco: true, cen: ['telefone', 'vazia', 'sem-fornecedor'] },
+      { id: 'ti', tipo: 'linha', ico: 'carta', x: 1000, y: 388, w: 208, h: 64, dev: 'it_contact', cli: 'Informática', cen: ['ficha-errada'] }],
+    fios: { ida: IDA, volta: VOLTA, desce: DESCE, sobe: SOBE,
+      sai: 'M562 205 C 700 205 860 118 1036 118', entra: 'M1118 192 C 1118 352 880 322 562 270',
+      sync: { d: 'M1036 412 C 900 412 760 420 604 420', so: 'dev', tracejado: true, cen: ['telefone', 'vazia', 'sem-fornecedor'] },
+      email: { d: 'M562 282 C 640 380 800 420 998 420', cen: ['ficha-errada'] } },
+    vals: [
+      { id: 1, fio: 'ida', t: .5, ico: 'g1', cli: 'Dados pessoais', dev: ['1 Máscara', 'listas + regex'] },
+      { id: 2, fio: 'sai', t: .17, ico: 'g2', cli: 'Há fichas?', dev: ['2 Fichas', 'rows >= 1'], alto: true },
+      { id: 3, fio: 'sai', t: .42, ico: 'g3', cli: 'Contactos', dev: ['3 Contactos', 'só model_text'] },
+      { id: 4, fio: 'sai', t: .66, ico: 'g4', cli: 'Há modelo?', dev: ['4 Provider', "≠ 'none'"], alto: true },
+      { id: 5, fio: 'entra', t: .72, ico: 'g5', cli: '', dev: ['5 Citação', 'citations ⊆ sent'], so: 'dev', baixo: true }],
+    notas: [[326, 252, '/api/kb/questions'], [392, 338, 'full-text search'], [985, 98, 'HTTPS, 1x'], [806, 404, 'sync, 15 min', ['telefone', 'vazia', 'sem-fornecedor']], [764, 446, 'kb_ficha, kb_ficha_section, kb_contact'], [764, 463, 'kb_question_log, kb_question_citation']],
+    passos: {
+      pergunta: { t: 'Pergunta e máscara', cli: 'Chega uma pergunta.', rota: [['ida', 0, 1]], carga: 'pergunta', para: 'api',
+        op: 'POST /api/kb/questions\nUsa a sessão já aberta no portal.',
+        regras: ['telefone  /\\b[29]\\d{2} ?\\d{3} ?\\d{3}\\b/', 'nif       /\\b[1-9]\\d{8}\\b/', 'email     /\\S+@\\S+\\.\\S+/', 'Corre na API, antes da pesquisa e do log.'],
+        falha: 'Um nome em texto corrido não é apanhado pelos padrões.' },
+      pesquisa: { t: 'Full-text search', cli: 'Três fichas encontradas.', rota: [['desce', 0, 1], ['sobe', 0, .6, 1]], carga: ['pergunta', 'fichas'], leva: ['', 'contactos'], fica: true, para: 'api',
+        op: 'SELECT code, model_text\nFROM kb_ficha_section JOIN kb_ficha …\nWHERE search_vector @@ query\nORDER BY rank DESC LIMIT 3',
+        regras: ['Sobre a cópia do portal, nunca sobre o BookStack.', 'unaccent para os acentos, pg_trgm para erros de escrita.', 'Um código SVC-NNN procura-se por igualdade.'],
+        falha: '0 rows: outcome = "refused", sem chamada para fora.' },
+      chamada: { t: 'Validações 2 a 4 e chamada ao provider', cli: 'Só saem a pergunta e as fichas.', rota: [['sai', 0, 1]], carga: 'fichas', cai: [{ val: 3, chip: 'contactos' }], dur: 3000, para: 'modelo',
+        op: 'provider.answer(question, passages)\nHTTPS de saída, uma só chamada.',
+        regras: ['2. rows.length >= 1', '3. só model_text, nunca kb_contact', "4. provider !== 'none'", 'Sem histórico e sem tools.'],
+        falha: 'Sem provider, ou sem resposta dele: mostra a lista de fichas.' },
+      resposta: { t: 'Resposta e verificação do código', cli: 'Volta uma resposta curta.', rota: [['entra', 0, 1]], carga: 'resposta', dur: 1500, para: 'api',
+        op: '200 { answer, citations }',
+        regras: ['5. citations.length >= 1', '   && citations ⊆ sent', 'Confirma que a ficha citada foi enviada. Não sabe se é a ficha certa para a pergunta: isso só o atendedor vê.'],
+        falha: 'Código que não foi enviado: descarta answer e mostra a lista de fichas.' },
+      mostrar: { t: 'Log e resposta ao painel', cli: 'O atendedor vê a resposta e a ficha.', rota: [['volta', 0, 1]], carga: 'resposta', ecra: 'resposta', para: 'painel',
+        op: 'INSERT kb_question_log\nINSERT kb_question_citation\n200 para o painel',
+        regras: ['Os contactos leem-se de kb_contact, na cópia do portal.', 'O log guarda payload_sent e raw_response.'],
+        falha: 'A linha do log grava-se sempre, mesmo sem resposta.' },
+      feedback: { t: 'Feedback do atendedor', cli: '«Não era a ficha certa.»', rota: [['ida', 0, 1]], carga: 'marca', ecraJa: 'errada', para: 'api',
+        op: 'PATCH /api/kb/questions/:id/feedback',
+        regras: ['O motivo vem de uma lista de cinco, sem texto livre.', 'Grava-se na linha do log. Nada é escrito no registo.'],
+        falha: '«Informação completa» grava-se e não envia email.' },
+      email: { t: 'Email ao contacto de informática', cli: 'A informática recebe um email.', rota: [['email', 0, 1]], carga: 'carta', para: 'ti',
+        op: 'INSERT kb_feedback_notification\nEnvio pela fila de email que o portal já tem.',
+        regras: ['wrong_ficha, answer_mismatch → it_contact', 'Um só email, sobre a resposta no seu todo.', 'Sai da rede: só leva a pergunta mascarada.'],
+        falha: 'Se o envio falhar, fica na fila. O atendedor não espera.' }
+    },
+    cenarios: [
+      { id: 'telefone', nome: 'Com resposta', passos: [
+        { id: 'pergunta', cli: 'O telefone é retirado.', cai: [{ val: 1, chip: 'telefone' }], depois: 'mascarada', dados: '{ "question": "… O contacto dela é 210 000 000." }\n→ "… O contacto dela é [TELEFONE]."' },
+        { id: 'pesquisa', carga: ['mascarada', 'fichas'], dados: 'SVC-080  0.61\nSVC-061  0.34\nSVC-094  0.22' },
+        { id: 'chamada', dados: '{ "question": "… é [TELEFONE].",\n  "passages": [\n { "code": "SVC-080", "text": … },\n { "code": "SVC-061", "text": … },\n { "code": "SVC-094", "text": … } ] }' },
+        { id: 'resposta', dados: '{ "answer": "Sim. Uma associação já…",\n  "citations": ["SVC-080"] }' },
+        { id: 'mostrar', dados: '{ "outcome": "answered",\n  "source": "SVC-080",\n  "contacts": ["projetos@exemplo.pt",\n               "210 000 001"] }' }] },
+      { id: 'vazia', nome: 'Nada encontrado', passos: [
+        { id: 'pergunta', dados: '{ "question": "Onde se renova a licença\n  de pesca?" }\nmasked_items: []' },
+        { id: 'pesquisa', cli: 'Nenhuma ficha encontrada.', carga: ['pergunta', 'vazio'], leva: '', dados: '(0 rows)' },
+        { id: 'chamada', bloqueia: 2, rota: [['sai', 0, .06]], carga: 'vazio', cai: [], dur: 700, t: 'Validação 2: sem fichas, sem chamada', cli: 'Sem ficha, nada sai da instituição.', op: 'provider.answer não é chamado.', regras: ['2. rows.length >= 1  → false', 'As validações 3 e 4 já não correm.'], dados: 'outcome = "refused"\npayload_sent = NULL', falha: 'É este o caso: o portal recusa e o percurso para aqui.' },
+        { id: 'mostrar', ecra: 'recusa', carga: 'linha', cli: 'O atendedor lê: «Não encontrei esta informação.»', dados: '{ "outcome": "refused",\n  "fichas": [] }' }] },
+      { id: 'sem-fornecedor', nome: 'Sem modelo de IA', passos: [
+        { id: 'pergunta', dados: '{ "question": "Uma associação já criada\n  pode pedir apoio?" }\nmasked_items: []' },
+        { id: 'pesquisa', dados: 'SVC-080  0.61\nSVC-061  0.34\nSVC-094  0.22' },
+        { id: 'chamada', bloqueia: 4, rota: [['sai', 0, .56]], dur: 2000, t: 'Validação 4: sem provider, sem chamada', cli: 'Não há modelo de IA ligado: nada sai.', op: 'provider.answer não é chamado.', regras: ["4. provider !== 'none'  → false", 'O painel funciona na mesma, sem respostas escritas.'], dados: 'provider = "none"\npayload_sent = NULL', falha: 'É este o caso: mostra-se a lista de fichas.' },
+        { id: 'mostrar', ecra: 'lista', carga: 'fichas', cli: 'O atendedor vê as três fichas encontradas.', dados: '{ "outcome": "no_provider",\n  "fichas": ["SVC-080", "SVC-061",\n             "SVC-094"] }' }] },
+      { id: 'ficha-errada', nome: 'Ficha errada', passos: [
+        { id: 'pergunta', dados: '{ "question": "Que documentos são precisos\n  para pedir uma sala?" }\nmasked_items: []' },
+        { id: 'pesquisa', dados: 'SVC-080  0.41\nSVC-094  0.39\nSVC-061  0.12' },
+        { id: 'chamada', dados: '{ "question": "Que documentos são…",\n  "passages": [\n { "code": "SVC-080", "text": … },\n { "code": "SVC-094", "text": … },\n { "code": "SVC-061", "text": … } ] }' },
+        { id: 'resposta', dados: '{ "answer": "A candidatura faz-se por…",\n  "citations": ["SVC-080"] }\n\nSVC-080 ∈ sent: a resposta passa.' },
+        { id: 'mostrar', cli: 'O atendedor lê a resposta.', dados: '{ "outcome": "answered",\n  "source": "SVC-080" }' },
+        { id: 'feedback', dados: '{ "feedback": "incomplete",\n  "feedback_reason": "wrong_ficha" }' },
+        { id: 'email', dados: 'para: informatica@exemplo.pt\nmotivo: wrong_ficha\nficha citada: SVC-080\npergunta (mascarada), resposta,\nreferência da linha do log' }] }]
+  },
+  /* ------------------------------------------------------------ C */
+  { id: 'c', nome: 'Triagem', zona: 1230, ecra0: 'fichas',
+    nos: [
+      { id: 'painel', tipo: 'ecra', x: 60, y: 62, w: 330, h: 366, dev: 'Portal SPA', cli: 'Atendedor' },
+      { id: 'api', tipo: 'cartao', ico: 'portal', x: 610, y: 176, w: 142, h: 116, dev: 'API do portal', cli: 'Portal' },
+      { id: 'pg', tipo: 'bd', x: 960, y: 178, w: 190, h: 112, dev: 'PostgreSQL', cli: 'Cópia das fichas' }],
+    fios: { ida: 'M392 206 C 460 160 540 160 608 206', volta: 'M608 262 C 540 308 460 308 392 262', desce: 'M754 206 C 820 160 890 160 956 206', sobe: 'M956 262 C 890 308 820 308 754 262' },
+    vals: [],
+    notas: [[500, 148, 'GET /api/kb/fichas/:code'], [1055, 330, 'kb_triage_question, kb_action'], [1055, 347, 'kb_action_step, kb_triage_log'], [855, 420, 'sem chamada ao modelo, sem saída da rede']],
+    passos: {
+      abre: { t: 'Abertura da ficha', cli: 'O atendedor abre uma ficha.', rota: [['ida', 0, 1], ['desce', 0, 1]], carga: 'linha', para: 'pg',
+        op: 'GET /api/kb/fichas/SVC-080', regras: ['Lê só a cópia do portal.', 'Nenhuma chamada ao modelo nem ao BookStack.'], dados: 'code = "SVC-080"', falha: 'Ficha arquivada ou inexistente: 404 e volta à lista.' },
+      chega: { t: 'A ficha, nas suas palavras', cli: 'Aparece com as palavras da própria ficha.', rota: [['sobe', 0, 1], ['volta', 0, 1]], carga: 'ficha', ecra: 'pergunta1', para: 'painel',
+        op: '200 { ficha, triage, actions, contacts }', regras: ['question_text e stated_answer sem alterações.', 'Os contactos vêm de kb_contact.'], dados: '{ "code": "SVC-080",\n  "triage": [3 perguntas],\n  "actions": [2 ações] }', falha: 'Sem secção de triagem: mostra o texto e as ações.' },
+      responde: { t: 'Perguntas de triagem', cli: 'Responde às perguntas da ficha.', ecra: 'pergunta2', para: 'painel',
+        op: 'No painel, sem pedido à API.', regras: ['Segue target_action_id quando a ficha indica um destino.', 'As respostas nunca saem do painel.'], dados: 'pergunta 1: "Sim"\nstated_answer = "Sim"\n→ pergunta 2', falha: 'Sem destino indicado: mostra outcome_text e o atendedor escolhe a ação.' },
+      acao: { t: 'Ação indicada pela ficha', cli: 'A ficha indica a ação a seguir.', ecra: 'acao', para: 'painel',
+        op: 'No painel, sem pedido à API.', regras: ['target_action_id → kb_action.', 'Um target_ficha_code abre outra ficha.'], dados: 'target_action_id → Ação 2\n4 passos em kb_action_step', falha: 'Código de outra ficha que não existe na cópia: mostra-se como texto.' },
+      passosOk: { t: 'Passos da ação', cli: 'Segue os passos, um a um.', ecra: 'passos', para: 'painel',
+        op: 'No painel, sem pedido à API.', regras: ['Texto dos passos palavra por palavra.', 'As marcas não se guardam.', 'Nada é escrito no registo.'], dados: 'passos 1 a 4 assinalados', falha: 'Fechar o painel perde as marcas.' },
+      log: { t: 'Log da triagem', cli: 'Guarda-se a ação, nunca as respostas.', rota: [['ida', 0, 1], ['desce', 0, 1]], carga: 'linha', para: 'pg',
+        op: 'INSERT kb_triage_log', regras: ['Só ficha_id, action_id, user_id e created_at.', 'Nunca as respostas às perguntas.'], dados: 'ficha SVC-080\naction_id 2', falha: 'Se o log falhar, o atendedor não é interrompido.' }
+    },
+    cenarios: [
+      { id: 'guiada', nome: 'Com perguntas', passos: [{ id: 'abre' }, { id: 'chega' }, { id: 'responde' }, { id: 'acao' }, { id: 'passosOk' }, { id: 'log' }] },
+      { id: 'sem-perguntas', nome: 'Sem perguntas', passos: [{ id: 'abre', op: 'GET /api/kb/fichas/SVC-061', dados: 'code = "SVC-061"' },
+        { id: 'chega', cli: 'Esta ficha não tem perguntas.', ecra: 'semPerguntas', regras: ['Sem kb_triage_question, não há modo guiado.', 'O texto e as ações mostram-se na mesma.'], dados: '{ "code": "SVC-061",\n  "triage": [],\n  "actions": [2 ações] }' },
+        { id: 'acao', t: 'Escolha da ação', cli: 'O atendedor escolhe a ação.', ecra: 'acao61', regras: ['A escolha é do atendedor.', 'O portal não sugere nenhuma.'], dados: 'Ação 2 escolhida à mão' }, { id: 'passosOk', ecra: 'passos61' }, { id: 'log', dados: 'ficha SVC-061\naction_id 2' }] }]
+  },
+  /* ------------------------------------------------------------ D */
+  { id: 'd', nome: 'Feedback', zona: 900, ecra0: 'resposta',
+    nos: [painel, api, { id: 'pg', tipo: 'bd', x: 426, y: 376, w: 168, h: 88, dev: 'PostgreSQL', cli: 'Histórico' },
+      { id: 'resp', tipo: 'linha', ico: 'carta', x: 940, y: 84, w: 272, h: 70, dev: 'information_owner', cli: 'Responsável da informação', peq: true },
+      { id: 'coord', tipo: 'linha', ico: 'carta', x: 940, y: 220, w: 272, h: 70, dev: 'coordenador', cli: 'Coordenador' },
+      { id: 'ti', tipo: 'linha', ico: 'carta', x: 940, y: 356, w: 272, h: 70, dev: 'it_contact', cli: 'Informática' }],
+    fios: { ida: IDA, desce: DESCE,
+      resp: 'M562 205 C 700 205 800 119 938 119', coord: 'M797 149 C 850 200 870 255 938 255', ti: 'M562 262 C 700 262 780 391 938 391' },
+    vals: [
+      { id: 1, fio: 'resp', t: .28, ico: 'dia', cli: 'Já seguiu hoje?', dev: ['1 Um por dia', 'ficha + motivo'], alto: true },
+      { id: 2, fio: 'resp', t: .62, ico: 'caixa', cli: 'Há caixa?', dev: ['2 Caixa da área', 'kb_information_owner'], alto: true }],
+    notas: [[326, 252, 'PATCH …/feedback'], [700, 412, 'kb_question_log'], [700, 429, 'kb_feedback_notification'], [650, 354, 'motivos sobre a resposta'], [1076, 328, 'ligação de saída: email']],
+    passos: {
+      marca: { t: 'Informação incompleta', cli: 'O atendedor marca: informação incompleta.', ecra: 'incompleta', para: 'painel',
+        op: 'No painel, sem pedido à API.', regras: ['É opcional: pode fazer a pergunta seguinte.', 'Pede sempre um de cinco motivos.'], dados: 'feedback = "incomplete"', falha: 'Sem motivo escolhido, «Guardar» fica desativado.' },
+      motivo: { t: 'Motivo', cli: 'Escolhe o motivo: está desatualizada.', ecra: 'motivo2', para: 'painel',
+        op: 'No painel, sem pedido à API.', regras: ['missing, outdated, unclear_or_partial: sobre a ficha.', 'answer_mismatch, wrong_ficha: sobre a resposta.', 'Sem texto livre.'], dados: 'feedback_reason = "outdated"', falha: 'Com uma só ficha citada, não se pergunta qual é.' },
+      grava: { t: 'Gravação no log', cli: 'Fica guardado com a pergunta.', rota: [['ida', 0, 1], ['desce', 0, 1]], carga: 'marca', para: 'pg',
+        op: 'PATCH /api/kb/questions/:id/feedback\nUPDATE kb_question_log', regras: ['Grava feedback, feedback_reason e feedback_at.', 'Nada é escrito no registo.'], dados: '{ "feedback": "incomplete",\n  "feedback_reason": "outdated",\n  "fichas": ["SVC-080"] }', falha: 'Se a gravação falhar, não segue email.' },
+      email: { t: 'Email ao Responsável da informação', cli: 'O responsável recebe um email.', rota: [['resp', 0, 1]], carga: 'carta', dur: 2200, para: 'resp',
+        op: 'INSERT kb_feedback_notification\nEnvio pela fila de email que o portal já tem.',
+        regras: ['1. Nenhum email hoje com a mesma ficha e motivo.', '2. SELECT mailbox FROM kb_information_owner WHERE area = $1', 'Sai da rede: só leva a pergunta mascarada.'],
+        dados: 'para: area-projetos@exemplo.pt\nSVC-080, motivo, data,\npergunta (mascarada), resposta,\nligação para a ficha', falha: 'Se o envio falhar, fica na fila. O atendedor não espera.' }
+    },
+    cenarios: [
+      { id: 'completa', nome: 'Completa', passos: [
+        { id: 'marca', t: 'Informação completa', cli: 'O atendedor marca: informação completa.', ecra: 'completa', regras: ['É opcional: pode fazer a pergunta seguinte.', 'Não pede motivo.'], dados: 'feedback = "complete"', falha: 'Pode alterar a escolha enquanto a resposta estiver no ecrã.' },
+        { id: 'grava', carga: 'visto', cli: 'Fica guardado. Não segue nenhum email.', dados: '{ "feedback": "complete" }', regras: ['Grava feedback e feedback_at.', 'Nenhuma linha em kb_feedback_notification.'] }] },
+      { id: 'uma', nome: 'Desatualizada', passos: [{ id: 'marca' }, { id: 'motivo' }, { id: 'grava' }, { id: 'email' }] },
+      { id: 'duas', nome: 'Duas fichas', ecra0: 'resposta2', passos: [
+        { id: 'marca', ecra: 'incompleta2' }, { id: 'motivo', falha: 'Com várias fichas citadas, pergunta «A que ficha se refere?».' },
+        { id: 'quais', t: 'A que ficha se refere?', cli: '«A que ficha se refere?» Escolhe as duas.', ecra: 'quais', para: 'painel', op: 'No painel, sem pedido à API.', regras: ['Só com duas ou mais fichas citadas.', 'Só nos três motivos sobre a ficha.', 'Uma ou mais fichas.'], dados: 'fichas = ["SVC-080", "SVC-094"]', falha: 'Nenhuma assinalada: «Guardar» fica desativado.' },
+        { id: 'grava', dados: '{ "feedback": "incomplete",\n  "feedback_reason": "outdated",\n  "fichas": ["SVC-080", "SVC-094"] }' },
+        { id: 'email', carga: 'cartas', t: 'Um email por ficha', cli: 'Segue um email por ficha, para cada responsável.', regras: ['Cada ficha passa pelas duas validações.', 'O destinatário vem da área de cada ficha.', 'Sai da rede: só leva a pergunta mascarada.'], dados: 'SVC-080 → area-projetos@exemplo.pt\nSVC-094 → area-salas@exemplo.pt' }] },
+      { id: 'repetida', nome: 'Já seguiu hoje', passos: [{ id: 'marca' }, { id: 'motivo' }, { id: 'grava' },
+        { id: 'email', bloqueia: 1, rota: [['resp', 0, .14]], dur: 800, t: 'Validação 1: retido', cli: 'Já seguiu hoje um email igual: este fica retido.', op: 'INSERT kb_feedback_notification\nstatus = "held"', regras: ['1. sent_at de hoje, mesma ficha_id e mesmo reason  → true', 'A linha grava-se na mesma.'], dados: 'SVC-080, "outdated"\nenviado hoje às 10:42\nstatus = "held"', falha: 'É este o caso: conta no log e não é enviado.' }] },
+      { id: 'sem-caixa', nome: 'Área sem caixa', passos: [{ id: 'marca' }, { id: 'motivo' }, { id: 'grava' },
+        { id: 'email', rota: [['resp', 0, .62], ['coord', 0, 1]], desvia: 2, para: 'coord', t: 'Área sem caixa', cli: 'A área não tem caixa: recebe o Coordenador.', regras: ['1. Nenhum email hoje com a mesma ficha e motivo.', '2. mailbox IS NULL → caixa do Coordenador', 'Sai da rede: só leva a pergunta mascarada.'], dados: 'area = "Projetos", mailbox = NULL\npara: coordenador@exemplo.pt' }] },
+      { id: 'resposta', nome: 'Erro da resposta', passos: [{ id: 'marca' },
+        { id: 'motivo', cli: 'Escolhe o motivo: não é o que a ficha diz.', ecra: 'motivo4', dados: 'feedback_reason = "answer_mismatch"', falha: 'Nos motivos sobre a resposta, não se pergunta a ficha.' },
+        { id: 'grava', dados: '{ "feedback": "incomplete",\n  "feedback_reason": "answer_mismatch" }' },
+        { id: 'email', rota: [['ti', 0, 1]], dur: 1400, para: 'ti', t: 'Email ao contacto de informática', cli: 'O problema é da resposta: recebe a informática.', regras: ['answer_mismatch, wrong_ficha → it_contact', 'Um só email, sobre a resposta no seu todo.', 'Leva a referência da linha do log.', 'Sai da rede: só leva a pergunta mascarada.'], dados: 'para: informatica@exemplo.pt\nmotivo: answer_mismatch\nfichas citadas: SVC-080' }] }]
+  }];
+})();
+
+</script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+a{color:#141414}a:hover{color:#D2352B}
+.pagina,.pagina button{font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:#141414}
+.pagina{font-size:16px;line-height:1.45}
+.pagina h1,.pagina h2,.pagina p,.pagina ol,.pagina ul{margin:0;padding:0}.pagina ol,.pagina ul{list-style:none}
+.pagina button{background:#fff;border:1px solid #4D4D4D;border-radius:6px;min-height:36px;padding:4px 14px;font-size:15px;line-height:1.3;cursor:pointer}
+.pagina button:hover{border-color:#141414;text-decoration:underline;text-underline-offset:4px}
+.pagina button:focus-visible,.pagina [tabindex]:focus-visible{outline:3px solid #141414;outline-offset:2px}
+.pagina button.on{border:2px solid #141414;font-weight:600;padding:3px 13px}
+.pagina button[aria-disabled=true]{color:#767676;border-color:#BDBDBD;cursor:default;text-decoration:none}
+.grupo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sub{color:#4D4D4D;font-size:14px}
+.rot{color:#4D4D4D;font-size:14px;font-weight:600}
+.dado{font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.v-dev .dado{font-family:Consolas,ui-monospace,Menlo,monospace;font-size:13.5px;line-height:1.4}
+.fora{text-decoration:line-through;color:#4D4D4D}.novo{font-weight:700;border-bottom:2px solid #141414}
+.verm{color:#D2352B}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 28px;border-top:1px solid #BDBDBD;padding-top:10px;font-size:14px;color:#4D4D4D}
+.legenda span{display:inline-flex;align-items:center;gap:8px}
+.ic{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:22px;border-radius:11px;border:1px solid #8A8A8A;color:#4D4D4D;font-size:13px;line-height:1;background:#fff;flex:none}
+.ic.ativo{border:2px solid #D2352B;color:#D2352B;font-weight:700}.ic.feito{border-color:#4D4D4D}.ic.porvir{border-style:dashed}
+.ic.bloqueou{border:3px solid #D2352B;color:#D2352B;font-weight:700}
+.estatica li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:4px 12px;padding:12px 0;border-top:1px solid #E6E6E6}
+@media (prefers-reduced-motion:reduce){.pagina *{transition:none!important;animation:none!important}}
+.vv>svg{display:block;width:100%;height:auto;max-height:66vh}
+.vv text{font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#141414}
+.ico{fill:none;stroke:#141414;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cartao rect{fill:#fff;stroke:#141414;stroke-width:1.5}.cartao.ativo rect.x,.cartao.ativo>rect:first-child{stroke:#D2352B;stroke-width:3}
+.cartao.fraco rect{stroke:#8A8A8A;stroke-dasharray:5 5}.cartao.fraco .ico{stroke:#6B6B6B}.vv .cartao.fraco text{fill:#4D4D4D}
+.vv .nm{font-size:17px;font-weight:600}.vv .pq{font-size:14px;fill:#4D4D4D}.vv .tg{font-size:13px;font-weight:600}
+.fio{fill:none;stroke:#BDBDBD;stroke-width:2;stroke-linecap:round}.fio.sync{stroke-dasharray:3 7}
+.andou{fill:none;stroke:#141414;stroke-width:2;stroke-linecap:round}.agora{fill:none;stroke:#D2352B;stroke-width:4;stroke-linecap:round}
+.fd{fill:#fff;stroke:#141414;stroke-width:1.5;stroke-linejoin:round}.fino{fill:none;stroke:#8A8A8A;stroke-width:1.5;stroke-linecap:round}
+.gt>circle,.gt .ok circle{fill:#fff;stroke:#8A8A8A;stroke-width:1.5;stroke-dasharray:3 4}.gt .ico{stroke:#6B6B6B}.gt .barra{opacity:0}.gt .ok,.gt .nao{opacity:0}.gt.bloqueou .nao{opacity:1}.gt .nao circle{fill:#D2352B}.vv .gt.bloqueou .nao .ico{stroke:#fff;stroke-width:2.5}
+.gt.passou>circle,.gt.passou .ok circle{stroke:#141414;stroke-dasharray:none}.gt.passou .ico{stroke:#141414}.gt.passou .ok{opacity:1}
+.gt.agora1>circle,.gt.agora1 .ok circle{stroke:#D2352B;stroke-width:3;stroke-dasharray:none}.gt.agora1 .ico{stroke:#D2352B}
+.gt.bloqueou>circle,.gt.bloqueou .ok circle{stroke:#D2352B;stroke-width:4;stroke-dasharray:none}.gt.bloqueou .ico{stroke:#D2352B}.gt.bloqueou .barra{opacity:1;stroke:#D2352B;stroke-width:7;stroke-linecap:round}
+.vv .gt.bloqueou text{fill:#D2352B;font-weight:700}
+.risco{stroke:#141414;stroke-width:2;stroke-linecap:round}
+.carga .fd{stroke:#D2352B;stroke-width:2}.carga .fino{stroke:#D2352B}
+.certa .fd{stroke-width:3}.recusada .tg{text-decoration:line-through}
+.frase{font-size:26px;line-height:1.3;font-weight:600;text-align:center;min-height:36px}
+.v-dev .frase{font-family:Consolas,ui-monospace,Menlo,monospace;font-size:21px;line-height:1.7}
+.pagina button.bt{width:44px;height:44px;padding:0;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;border-color:#8A8A8A}
+.pagina button.bt svg{width:20px;height:20px;fill:none;stroke:#141414;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pagina button.bt[aria-disabled=true] svg{stroke:#BDBDBD}.pagina button.bt.tocar{width:56px;height:56px;border-radius:28px;border:2px solid #141414}
+.pontos{display:flex;align-items:center}.pagina .pontos button{border:0;padding:0;width:26px;height:32px;min-height:0;display:inline-flex;align-items:center;justify-content:center;background:none}
+.pontos i{display:block;width:10px;height:10px;border-radius:7px;border:1.5px solid #8A8A8A;box-sizing:border-box;background:#fff}
+.pontos .feito i{background:#141414;border-color:#141414}.pontos .ativo i{width:16px;height:16px;border-radius:8px;border:4px solid #D2352B}
+.pontos .bloqueou i{width:16px;height:16px;border-radius:0;border:0;background:#D2352B;clip-path:polygon(20% 0,50% 30%,80% 0,100% 20%,70% 50%,100% 80%,80% 100%,50% 70%,20% 100%,0 80%,30% 50%,0 20%)}
+.folha{position:absolute;top:0;bottom:0;width:430px;max-width:100%;box-sizing:border-box;background:#fff;border:1.5px solid #141414;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.folha.dir{right:0}.folha.esq{left:0}
+.vv .mono{font-family:Consolas,ui-monospace,Menlo,monospace;font-size:13px;fill:#4D4D4D}.vv .f6{font-weight:600;fill:#141414}
+.marcada .fd{stroke-width:3}.marcado .fd{stroke:#D2352B;stroke-width:3}.marcado .ico{stroke:#D2352B}.carga .ico{stroke:#D2352B}.cartao .bot .fd{stroke:#8A8A8A}
+.v-dev .vv>svg{max-height:430px}
+.tec{border-top:1.5px solid #141414;padding-top:12px;min-height:158px}.tec h2{font-size:17px;line-height:1.3;font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) minmax(0,5fr) minmax(0,4fr);gap:24px;padding-top:8px}
+.cols .dado{padding-top:2px}.cols .txt{font-size:14.5px;line-height:1.45;padding-top:2px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.vv>svg{max-height:430px}.vv .nm{font-size:18px}.vv .pq{font-size:15px}.vv .peq{font-size:16px}
+.forma{fill:#fff;stroke:#141414;stroke-width:1.5;stroke-linejoin:round}.no.ativo>.forma{stroke:#D2352B;stroke-width:3}
+.no.fraco>.forma{stroke:#8A8A8A;stroke-dasharray:5 5}.no.fraco .ico{stroke:#6B6B6B}
+.x-cinza{fill:#8A8A8A}.x-verm{fill:#fff;stroke:#D2352B;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.x-forte{fill:#fff;stroke:#141414;stroke-width:3;stroke-linejoin:round}.x-preto{fill:none;stroke:#141414;stroke-width:6}
+.x-icov{fill:none;stroke:#D2352B;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.x-trac{fill:#fff;stroke:#D2352B;stroke-width:2;stroke-dasharray:4 4}
+.vv .tg.risc{text-decoration:line-through}
+.vv{overflow-x:auto}.vv>svg{min-width:560px}
+.fluxos{display:flex;flex-wrap:wrap;gap:4px 24px}.pagina .fluxos button{border:0;border-bottom:3px solid #fff;border-radius:0;padding:4px 0;font-size:19px;font-weight:600;color:#4D4D4D}.pagina .fluxos button.on{border:0;border-bottom:3px solid #141414;padding:4px 0;color:#141414}
+.pagina .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.fin{stroke-width:2}.fi1{stroke-width:1.5}.x-ponto{fill:#D2352B}.x-pontop{fill:#141414}.gt.desviou>circle{stroke:#141414;stroke-width:3;stroke-dasharray:none}.gt.desviou .ico{stroke:#141414}.v-cli .vv>svg{max-height:443px}
+</style>
+</helmet>
+<div class="{{ corpo }}" onKeyDown="{{ tecla }}" style="min-height:100vh;box-sizing:border-box;max-width:1360px;margin:0 auto;padding:14px 24px 12px;display:flex;flex-direction:column;gap:10px">
+<sc-if value="{{ aguarda }}" hint-placeholder-val="{{ false }}"><p>A carregar a simulação…</p></sc-if>
+<sc-if value="{{ pronto }}" hint-placeholder-val="{{ true }}">
+<header style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between"><h1 class="oculto">Base de Conhecimento: fluxos de dados</h1>
+<div class="fluxos" role="group" aria-label="Fluxo"><sc-for list="{{ fluxos }}" as="v" hint-placeholder-count="4"><button type="button" class="{{ v.cls }}" aria-pressed="{{ v.on }}" onClick="{{ v.ir }}">{{ v.nome }}</button></sc-for></div>
+<span class="sub">Simulação com dados inventados</span>
+<div class="grupo" role="group" aria-label="Vista"><sc-for list="{{ vistas }}" as="v" hint-placeholder-count="2"><button type="button" class="{{ v.cls }}" aria-pressed="{{ v.on }}" onClick="{{ v.ir }}">{{ v.nome }}</button></sc-for></div></div>
+<div class="grupo" role="group" aria-label="Cenário"><sc-for list="{{ cenarios }}" as="v" hint-placeholder-count="3"><button type="button" class="{{ v.cls }}" aria-pressed="{{ v.on }}" onClick="{{ v.ir }}">{{ v.nome }}</button></sc-for></div></header>
+<sc-if value="{{ palco }}" hint-placeholder-val="{{ true }}"><section class="vv" aria-label="Mapa animado do fluxo"><svg viewBox="0 0 1232 476" role="img" aria-label="{{ alt }}">
+<defs><marker id="mv-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BDBDBD"/></marker><marker id="mv-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#141414"/></marker></defs>
+<path d="{{ zona }}" style="fill:none;stroke:#141414;stroke-width:1.5"/><path class="ico" d="{{ cad }}" transform="translate(20 16) scale(.8)"/><text x="46" y="32" class="pq">Rede da instituição</text><text x="948" y="32" class="pq" opacity="{{ temFora }}">Fora da rede</text>
+<sc-for list="{{ fios }}" as="f" hint-placeholder-count="6"><g><path class="{{ f.cls }}" d="{{ f.d }}" marker-end="url(#mv-c)"/><path class="andou" d="{{ f.feito }}" marker-end="{{ f.mk }}"/></g></sc-for><path class="agora" d="{{ rasto }}" opacity="{{ temRasto }}"/><sc-for list="{{ notas }}" as="t" hint-placeholder-count="3"><text x="{{ t.x }}" y="{{ t.y }}" text-anchor="middle" class="mono">{{ t.t }}</text></sc-for><sc-for list="{{ nos }}" as="n" hint-placeholder-count="4"><g class="{{ n.cls }}"><path class="forma" d="{{ n.d }}"/><path class="ico" d="{{ n.ico }}" transform="{{ n.it }}"/><text x="{{ n.tx }}" y="{{ n.ty }}" text-anchor="{{ n.ta }}" class="{{ n.nc }}">{{ n.nome }}</text></g></sc-for><g transform="{{ ecraT }}"><sc-for list="{{ ecraP }}" as="e" hint-placeholder-count="6"><path class="{{ e.c }}" d="{{ e.d }}" transform="{{ e.t }}"/></sc-for><sc-for list="{{ ecraX }}" as="x" hint-placeholder-count="1"><text class="{{ x.c }}" x="{{ x.x }}" y="{{ x.y }}" text-anchor="middle">{{ x.t }}</text></sc-for></g><sc-for list="{{ vals }}" as="g" hint-placeholder-count="4"><g class="{{ g.cls }}"><path class="barra" d="{{ g.barra }}"/><circle cx="{{ g.x }}" cy="{{ g.y }}" r="20"/><path class="ico" d="{{ g.ico }}" transform="{{ g.it }}"/><g class="ok"><circle cx="{{ g.bx }}" cy="{{ g.by }}" r="8"/><path class="ico" d="{{ g.ok }}"/></g><g class="nao"><circle cx="{{ g.bx }}" cy="{{ g.by }}" r="10"/><path class="ico" d="{{ g.nao }}"/></g><text x="{{ g.x }}" y="{{ g.y1 }}" text-anchor="middle" class="{{ g.c1 }}" opacity="{{ g.o1 }}">{{ g.t1 }}</text><text x="{{ g.x }}" y="{{ g.y2 }}" text-anchor="middle" class="mono">{{ g.t2 }}</text></g></sc-for><sc-for list="{{ soltos }}" as="z" hint-placeholder-count="2"><g opacity="{{ z.o }}" transform="{{ z.t }}"><sc-for list="{{ z.p }}" as="e" hint-placeholder-count="2"><path class="{{ e.c }}" d="{{ e.d }}" transform="{{ e.t }}"/></sc-for></g></sc-for></svg></section></sc-if>
+<sc-if value="{{ frasear }}" hint-placeholder-val="{{ true }}"><p class="{{ fraseC }}" aria-live="polite">{{ frase }}</p></sc-if>
+<sc-if value="{{ lista }}" hint-placeholder-val="{{ false }}"><section aria-label="Sequência completa" style="flex:1"><ol class="estatica"><sc-for list="{{ passos }}" as="p" hint-placeholder-count="6"><li><span class="{{ p.icL }}">{{ p.n }}</span><div><p class="{{ p.frL }}">{{ p.cli }}</p><sc-if value="{{ dev }}" hint-placeholder-val="{{ false }}"><p class="rot" style="padding-top:4px">{{ p.t }}</p><div class="dado">{{ p.op }}</div><div class="dado"><sc-for list="{{ p.regras }}" as="r" hint-placeholder-count="2"><div>{{ r }}</div></sc-for></div><div class="dado">{{ p.dados }}</div><p class="sub">Se falhar: {{ p.falha }}</p></sc-if></div></li></sc-for></ol></section></sc-if>
+<div style="display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between">
+<sc-if value="{{ palco }}" hint-placeholder-val="{{ true }}"><div class="grupo" role="group" aria-label="Controlo da simulação"><button type="button" class="bt " aria-label="Recomeçar"  onClick="{{ recomecar }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4"/></svg></button><button type="button" class="bt " aria-label="Passo anterior" aria-disabled="{{ semAntes }}" onClick="{{ antes }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="bt tocar" aria-label="{{ tocarT }}" onClick="{{ tocar }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ tocarI }}"/></svg></button><button type="button" class="bt " aria-label="Passo seguinte" aria-disabled="{{ semDepois }}" onClick="{{ depois }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div class="pontos" role="group" aria-label="Passos"><sc-for list="{{ passos }}" as="p" hint-placeholder-count="6"><button type="button" class="{{ p.cls }}" aria-current="{{ p.atual }}" aria-label="{{ p.rotulo }}" onClick="{{ p.ir }}"><i></i></button></sc-for></div>
+<div class="grupo" role="group" aria-label="Velocidade"><sc-for list="{{ vels }}" as="v" hint-placeholder-count="3"><button type="button" class="{{ v.cls }}" aria-label="{{ v.aria }}" aria-pressed="{{ v.on }}" onClick="{{ v.ir }}">{{ v.nome }}</button></sc-for></div></sc-if>
+<button type="button" onClick="{{ trocar }}">{{ trocarT }}</button></div>
+<sc-if value="{{ tecnico }}" hint-placeholder-val="{{ false }}"><section class="tec" aria-label="Proposta técnica do passo" aria-live="polite"><h2>{{ atual.n }}. {{ atual.t }} <span class="sub" style="font-weight:400">Proposta técnica</span></h2><div class="cols">
+<div><p class="rot">Operação</p><div class="dado">{{ atual.op }}</div></div><div><p class="rot">Regras</p><div class="dado"><sc-for list="{{ atual.regras }}" as="r" hint-placeholder-count="2"><div>{{ r }}</div></sc-for></div></div><div><p class="rot">Dados (exemplo)</p><div class="dado">{{ atual.dados }}</div></div><div><p class="rot">Se falhar</p><p class="txt">{{ atual.falha }}</p></div></div></section></sc-if>
+<div class="legenda" aria-label="Legenda"><span><span style="width:26px;border-top:4px solid #D2352B"></span>Agora</span><span><span class="ic feito">✓</span>Passou</span><span><span class="ic bloqueou">×</span>Parou</span><span><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><g class="ico " transform="translate(3 3) scale(0.75)"><path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.600 17 17 17a1 1 0 0 0 1-1v-3l-4.500-2-2 2.500c-3-1.400-5.500-4-7-7l2.500-2z"/></g><path class="risco" d="M3 21L21 3"/></svg>Não sai</span></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+const MV_c = (x, y, r) => 'M' + (x - r) + ' ' + y + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 ' + -2 * r + ' 0z';
+const MV_r = (x, y, w, h, r) => 'M' + (x + r) + ' ' + y + 'h' + (w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + (h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + r + 'h' + -(w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + -r + 'v' + -(h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + -r + 'z';
+const MV_I = {
+portal: 'M5 3h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 14h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6',
+modelo: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v5M16.5 18.5h5M5 17v3M3.5 18.5h3',
+livro: 'M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14',
+ciclo: 'M20 11a8 8 0 0 0-14-4.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.500L20 15M20 20v-5h-5',
+carta: 'M3 5h18v14H3zM3 5l9 8 9-8', alerta: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+tel: 'M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-4.5-2-2 2.500c-3-1.4-5.5-4-7-7l2.5-2z',
+g1: 'M3 3l18 18M10.6 10.7a2 2 0 0 0 2.7 2.7M9.4 5.300A10 10 0 0 1 12 5c5 0 8.5 4 9.5 7a12 12 0 0 1-2.3 3.7M6.3 6.500A12 12 0 0 0 2.5 12c1 3 4.5 7 9.5 7a10 10 0 0 0 4.6-1.2',
+g2: 'M6 2h8l5 5v15H6zM14 2v5h5M9.5 13h6M9.5 17h6', g3: MV_c(12, 8, 4) + 'M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7',
+g4: 'M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5', g5: 'M9 7H4v6h5zM9 13c0 2.5-1.5 4-4 4.500M20 7h-5v6h5zM20 13c0 2.5-1.5 4-4 4.5',
+dia: 'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5M10 15l2 2 3-4', caixa: 'M3 13l3-8h12l3 8v6H3zM3 13h5l1.5 3h5l1.5-3h5',
+flag: 'M5 21V4c3-2 6 2 10 0 2-1 4 0 4 0v9s-2-1-4 0c-4 2-7-2-10 0', visto: 'M4 12l6 6 11-12', cad: 'M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4' };
+const MV_at = (x, y, k) => 'translate(' + x + ' ' + y + ')' + (k ? ' scale(' + k + ')' : '');
+const MV_P = (c, d, x, y, k) => ({ c, d, t: MV_at(x || 0, y || 0, k) });
+const MV_BOLHA = 'M-24 -17h48a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-34l-9 8v-8h-5a6 6 0 0 1-6-6v-18a6 6 0 0 1 6-6z', MV_DOC = 'M0 0h13l6 6v18h-19z';
+const MV_doc = (x, y) => [MV_P('x-verm fin', MV_DOC, x, y), MV_P('x-icov fi1', 'M4 12h11M4 17h8', x, y)];
+const MV_carta = (x, y) => [MV_P('x-verm fin', 'M-18 -12h36v24h-36z', x, y), MV_P('x-icov fi1', 'M-18 -12L0 3L18 -12', x, y)];
+const MV_bolha = (l) => [MV_P('x-verm fin', MV_BOLHA), MV_P('x-icov fi1', l)];
+const MV_C = { '': [], pergunta: MV_bolha('M-20 -8h40M-20 0h22'), mascarada: MV_bolha('M-20 -8h40M-20 0h22').concat([MV_P('x-preto', 'M6 0h14')]), resposta: MV_bolha('M-20 -8h40M-20 0h30'),
+fichas: MV_doc(-3, -18).concat(MV_doc(-9, -13), MV_doc(-15, -8)), ficha: [MV_P('x-verm fin', 'M-14 -18h18l9 9v27h-27z'), MV_P('x-icov fi1', 'M-8 -2h15M-8 5h15M-8 12h9')], vazio: [MV_P('x-trac', 'M-12 -16h16l8 8v24h-24z')],
+marca: [MV_P('x-verm fin', MV_c(0, 0, 18)), MV_P('x-icov', MV_I.flag, -11, -12, .95)], visto: [MV_P('x-verm fin', MV_c(0, 0, 18)), MV_P('x-icov', MV_I.visto, -10, -10, .8)],
+carta: MV_carta(0, 0), cartas: MV_carta(7, -7).concat(MV_carta(-3, 4)), linha: [MV_P('x-verm fin', MV_r(-24, -9, 48, 18, 5)), MV_P('x-icov fi1', 'M-15 0h30')] };
+const MV_CH = { telefone: { dx: 28, dy: -20, p: [MV_P('fd', MV_c(0, 0, 13)), MV_P('ico', MV_I.tel, -7.5, -7.5, .62)], r: [MV_P('ico', MV_I.tel, -9, -9, .75), MV_P('risco', 'M-13 13L13 -13')] },
+contactos: { dx: 0, dy: -33, p: [MV_P('fd', MV_c(-12, 0, 11)), MV_P('fd', MV_c(12, 0, 11)), MV_P('ico', MV_I.tel, -18.5, -6.5, .54), MV_P('ico', MV_I.g3, 5.5, -6.5, .54)], r: [MV_P('ico', MV_I.tel, -22, -9, .7), MV_P('ico', MV_I.g3, 4, -9, .7), MV_P('risco', 'M-25 13L25 -13')] } };
+const MV_ecra = (nome, w) => { // desenhos do painel do atendedor, em coordenadas do painel
+const p = [MV_P('fino', 'M0 30h' + w), MV_P('fd', MV_c(18, 15, 3)), MV_P('fd', MV_c(30, 15, 3))], x = [], n = nome || '';
+const tag = (tx, ty, t, c) => { p.push(MV_P('fd', MV_r(tx, ty, 66, 22, 11))); x.push({ x: tx + 33, y: ty + 15.5, t: t.replace('-', '\u2011'), c: 'tg' + (c ? ' ' + c : '') }); };
+const linhas = (lx, ly, ls) => p.push(MV_P('fino', ls.map((l, k) => 'M' + lx + ' ' + (ly + k * 12) + 'h' + l).join('')));
+if (w > 300) { // triagem
+if (n === 'fichas') { ['SVC-080', 'SVC-061', 'SVC-094'].forEach((c, k) => { const y = 54 + k * 62; p.push(MV_P(k ? 'fd' : 'x-forte', MV_r(20, y, 290, 48, 10))); tag(32, y + 13, c); linhas(114, y + 19, [150, 110]); }); return { p, x }; }
+tag(20, 46, n === 'semPerguntas' || /61$/.test(n) ? 'SVC-061' : 'SVC-080'); linhas(100, 53, [180, 120]);
+const perg = (y, f, novo) => { p.push(MV_P(novo ? 'x-forte' : 'fd', MV_r(20, y, 290, 74, 10))); linhas(34, y + 18, [220, 160]); [['Sim', 34], ['Não', 104]].forEach((q, k) => { p.push(MV_P(f && !k ? (novo ? 'x-verm' : 'x-forte') : 'fd', MV_r(q[1], y + 40, 60, 25, 8))); x.push({ x: q[1] + 30, y: y + 57.5, t: q[0], c: 'tg' }); }); };
+if (n === 'pergunta1') perg(84, false, true);
+if (n === 'pergunta2') { perg(84, true, false); perg(170, true, true); }
+if (n === 'semPerguntas') { linhas(24, 92, [270, 250, 280, 190]); [150, 206].forEach((y, k) => { p.push(MV_P('fd', MV_r(20, y, 290, 44, 10))); x.push({ x: 62, y: y + 27, t: 'Ação ' + (k + 1), c: 'tg' }); linhas(106, y + 18, [170, 120]); }); }
+if (/^(acao|passos)/.test(n)) { const f = /^passos/.test(n); p.push(MV_P(f ? 'fd' : 'x-verm', MV_r(20, 84, 290, 38, 10))); x.push({ x: 62, y: 108, t: 'Ação 2', c: 'tg' }); linhas(106, 98, [170, 120]);
+[0, 1, 2, 3].forEach((k) => { const y = 138 + k * 48; p.push(MV_P('fd', MV_r(26, y, 24, 24, 6))); if (f) p.push(MV_P(k === 3 ? 'x-icov' : 'ico', MV_I.visto, 29, y + 3, .75)); linhas(66, y + 7, [210 - k * 18, 140]); }); }
+return { p, x }; }
+p.push(MV_P('fd', MV_r(56, 42, 138, 34, 10))); linhas(70, 54, [110, 62]);
+if (n === 'pergunta') p.push(MV_P('x-cinza', MV_c(28, 110, 4.5) + MV_c(44, 110, 4.5) + MV_c(60, 110, 4.5)));
+if (n === 'recusa') { p.push(MV_P('ico', MV_I.g2, 87, 109, 1.5), MV_P('risco', 'M82 150L128 104')); }
+if (n === 'lista') ['SVC-080', 'SVC-061', 'SVC-094'].forEach((c, k) => { tag(16, 92 + k * 34, c); linhas(94, 103 + k * 34, [96 - k * 14]); });
+if (/^(resposta|errada|completa|incompleta)/.test(n)) { const err = n === 'errada', dois = /2$/.test(n), inc = /^incompleta/.test(n), com = n === 'completa'; p.push(MV_P('fd', MV_r(16, 88, 152, 50, 10))); linhas(30, 101, [122, 122, 70]); tag(16, 150, 'SVC-080', err ? 'risc' : ''); if (dois) tag(90, 150, 'SVC-094'); else p.push(MV_P('ico', MV_I.tel, 96, 151, .8), MV_P('ico', MV_I.g3, 122, 150, .85));
+p.push(MV_P(com ? 'x-verm' : 'fd', MV_r(16, 186, 42, 34, 8)), MV_P(com ? 'x-icov' : 'ico', MV_I.visto, 27, 193, .8), MV_P(err || inc ? 'x-verm' : 'fd', MV_r(68, 186, 42, 34, 8)), MV_P(err || inc ? 'x-icov' : 'ico', MV_I.flag, 78, 192, .95)); }
+if (/^motivo/.test(n)) { const e = Number(n.slice(6)) - 1; [0, 1, 2, 3, 4].forEach((k) => { const y = 100 + k * 27; p.push(MV_P(k === e ? 'x-verm' : 'fd', MV_c(28, y, 8))); if (k === e) p.push(MV_P('x-ponto', MV_c(28, y, 3))); p.push(MV_P(k === e ? 'x-icov' : 'fino', 'M46 ' + y + 'h' + [128, 142, 110, 136, 96][k])); }); }
+if (n === 'quais') ['SVC-080', 'SVC-094'].forEach((c, k) => { const y = 100 + k * 46; p.push(MV_P('x-verm', MV_r(20, y, 26, 26, 6)), MV_P('x-icov', MV_I.visto, 24, y + 4, .75)); tag(60, y + 2, c); });
+return { p, x }; };
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { flx: 0, cen: 0, passo: 0, vista: 'cliente', vel: 1, play: false, lista: false, tocado: false, pronto: false, fr: 1, frK: '' }; }
+componentDidMount() {
+const t = () => { if (!window.FLUXOS) { this._e = setTimeout(t, 60); return; }
+this._rm = window.matchMedia('(prefers-reduced-motion: reduce)'); this._ar = () => this.setState({ play: false }); this._rm.addEventListener('change', this._ar);
+this._ah = () => this.setState(this.ler()); window.addEventListener('hashchange', this._ah);
+this.setState(Object.assign({ pronto: true, lista: false }, this.ler())); }; t(); }
+componentWillUnmount() { clearTimeout(this._e); clearTimeout(this._t); cancelAnimationFrame(this._r1); if (this._rm) this._rm.removeEventListener('change', this._ar); window.removeEventListener('hashchange', this._ah); }
+componentDidUpdate() { this.correr(); }
+ler() { const h = {}, o = {}; try { location.hash.slice(1).split('&').forEach((x) => { const k = x.split('='); h[k[0]] = k[1]; }); } catch (e) {}
+const f = window.FLUXOS.findIndex((x) => x.id === h.fluxo);
+if (f >= 0) { const C = window.FLUXOS[f].cenarios, i = Math.max(0, C.findIndex((c) => c.id === h.cenario)); o.flx = f; o.cen = i; o.passo = Math.max(0, Math.min(C[i].passos.length, parseInt(h.passo, 10) || 1) - 1); o.tocado = true; }
+if (h.vista === 'cliente' || h.vista === 'developer') o.vista = h.vista; return o; }
+escrever(s) { const F = window.FLUXOS[s.flx], h = '#fluxo=' + F.id + '&cenario=' + F.cenarios[s.cen].id + '&passo=' + (s.passo + 1) + '&vista=' + s.vista; try { if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {} }
+passo(c, i) { const F = window.FLUXOS[this.state.flx], p = F.cenarios[c].passos[i]; return Object.assign({ regras: [], op: '', dados: '', falha: '', rota: [] }, F.passos[p.id] || {}, p); }
+cub(d) { const n = d.match(/-?\d+(\.\d+)?/g).map(Number); return [[n[0], n[1]], [n[2], n[3]], [n[4], n[5]], [n[6], n[7]]]; }
+troco(d, a, b) {
+const L = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+const corta = (P, t) => { const e = L(P[0], P[1], t), f = L(P[1], P[2], t), g = L(P[2], P[3], t), h = L(e, f, t), i = L(f, g, t), j = L(h, i, t); return [[P[0], e, h, j], [j, i, g, P[3]]]; };
+let P = this.cub(d); if (b < 1) P = corta(P, b)[0]; if (a > 0) P = corta(P, a / b)[1];
+const s = P.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)); return { d: 'M' + s[0] + ' C ' + s[1] + ' ' + s[2] + ' ' + s[3], fim: P[3] };
+}
+chave() { const s = this.state; return s.flx + '.' + s.cen + '/' + s.passo; }
+animavel() { const u = (this._u || '').split('/'), s = this.state; return !s.lista && (s.play || !(this._rm && this._rm.matches)) && u[0] === s.flx + '.' + s.cen && Number(u[1]) === s.passo - 1; }
+correr() {
+const s = this.state; if (!s.pronto) return; if (s.tocado) this.escrever(s);
+const k = this.chave(), inicio = s.play && !this._pl && s.passo === 0, mudou = k !== this._u || inicio;
+if (!mudou && s.play === this._pl) return;
+const n = window.FLUXOS[s.flx].cenarios[s.cen].passos.length, p = this.passo(s.cen, s.passo), anima = (s.play || !(this._rm && this._rm.matches)) && !s.lista && (inicio || (mudou && this.animavel()));
+this._u = k; this._pl = s.play; clearTimeout(this._t);
+const depois = () => { if (!this.state.play) return; const t = this.state.vista === 'developer' ? 4200 : 1000 + p.cli.length * 34 + (p.bloqueia ? 1500 : 0);
+this._t = setTimeout(() => { if (this.state.passo >= n - 1) this.setState({ play: false }); else this.setState({ passo: this.state.passo + 1 }); }, t / this.state.vel); };
+if (!mudou) { if (s.fr >= 1) depois(); return; }
+cancelAnimationFrame(this._r1);
+if (!anima || !p.rota.length) { this.setState({ frK: k, fr: 1 }); depois(); return; }
+let ant = null, f = 0; const dur = p.dur || 500 + 800 * p.rota.length;
+const q = (t) => { if (ant !== null) f = Math.min(1, f + (t - ant) * this.state.vel / dur); ant = t; this.setState({ frK: k, fr: f }); if (f < 1) this._r1 = requestAnimationFrame(q); else depois(); };
+this._r1 = requestAnimationFrame(q);
+}
+renderVals() {
+const s = this.state; if (!window.FLUXOS) return { aguarda: true, pronto: false, corpo: 'pagina v-cli' };
+const F = window.FLUXOS[s.flx], C = F.cenarios[s.cen], P = C.passos.map((x, i) => this.passo(s.cen, i)), i = Math.min(s.passo, P.length - 1), p = P[i], dev = s.vista === 'developer', fim = i === P.length - 1, B = (x) => x ? 1 : 0, L = dev ? 'dev' : 'cli';
+const ve = (x) => (!x.so || x.so === L) && (!x.cen || x.cen.indexOf(C.id) >= 0), ir = (n) => () => this.setState({ passo: Math.max(0, Math.min(P.length - 1, n)), play: false, tocado: true });
+const v = { pronto: true, aguarda: false, dev, corpo: 'pagina ' + (dev ? 'v-dev' : 'v-cli'), palco: !s.lista, lista: s.lista, frasear: !s.lista && !dev, tecnico: !s.lista && dev };
+v.passos = P.map((q, n) => Object.assign({}, q, { n: n + 1, atual: n === i ? 'step' : 'false', cls: (n < i ? 'feito' : n === i ? 'ativo' : 'porvir') + (q.bloqueia && n <= i ? ' bloqueou' : ''), rotulo: 'Passo ' + (n + 1) + ': ' + (dev ? q.t : q.cli), ir: ir(n), icL: 'ic ' + (q.bloqueia ? 'bloqueou' : 'feito'), frL: q.bloqueia ? 'verm' : 'normal' }));
+v.atual = v.passos[i]; v.frase = p.cli; v.fraseC = 'frase' + (p.bloqueia ? ' verm' : '');
+const bt = (nome, on, st, extra) => Object.assign({ nome, on: on ? 'true' : 'false', cls: on ? 'on' : 'off', ir: () => this.setState(st) }, extra);
+v.fluxos = window.FLUXOS.map((x, n) => bt(x.nome, n === s.flx, { flx: n, cen: 0, passo: 0, play: false, lista: false, tocado: true }));
+v.cenarios = F.cenarios.map((x, n) => bt(x.nome, n === s.cen, { cen: n, passo: 0, play: false, tocado: true }));
+v.vistas = [['cliente', 'Cliente'], ['developer', 'Developer']].map((x) => bt(x[1], s.vista === x[0], { vista: x[0], tocado: true }));
+v.vels = [[1, '1×'], [1.5, '1,5×'], [2, '2×']].map((x) => bt(x[1], s.vel === x[0], { vel: x[0] }, { aria: 'Velocidade ' + x[1] }));
+v.recomecar = ir(0); v.antes = ir(i - 1); v.depois = ir(i + 1); v.semAntes = i === 0 ? 'true' : 'false'; v.semDepois = fim ? 'true' : 'false';
+v.tocar = () => s.play ? this.setState({ play: false }) : this.setState({ play: true, passo: !s.tocado || fim ? 0 : i, tocado: true });
+v.tocarT = s.play ? 'Pausa' : 'Reproduzir'; v.tocarI = s.play ? 'M8 5v14M16 5v14' : 'M7 4l13 8-13 8z';
+v.trocar = () => this.setState({ lista: !s.lista, play: false }); v.trocarT = s.lista ? 'Mapa' : 'Lista';
+v.tecla = (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); ir(i + 1)(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); ir(i - 1)(); } };
+// movimento
+const D = {}; Object.keys(F.fios).forEach((k) => { D[k] = F.fios[k].d || F.fios[k]; });
+const bruto = s.frK === this.chave() ? s.fr : this.animavel() && p.rota.length ? 0 : 1, chega = bruto >= .98, sv = (x) => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2, seg = (x) => Math.max(0, Math.min(1, x));
+const R = p.rota, tem = R.length > 0, j = Math.min(R.length - 1, Math.floor(bruto * R.length)), leg = R[j], u = tem ? leg[1] + (leg[2] - leg[1]) * sv(Math.min(1, bruto * R.length - j)) : 0;
+const at = tem ? this.troco(D[leg[0]], leg[1], Math.max(leg[1] + .001, u)) : { d: 'M0 0', fim: [0, 0] }, cx = at.fim[0], cy = at.fim[1]; v.rasto = at.d; v.temRasto = B(tem);
+const ate = {}, junta = (l) => { ate[l[0]] = Math.max(ate[l[0]] || 0, l[3] || l[2]); }; P.slice(0, i).forEach((q) => q.rota.forEach(junta)); R.slice(0, Math.max(0, j)).forEach(junta);
+v.fios = Object.keys(F.fios).filter((k) => ve(F.fios[k])).map((k) => { const a = ate[k] || 0; return { d: D[k], cls: 'fio' + (F.fios[k].tracejado ? ' sync' : ''), feito: a ? this.troco(D[k], 0, a).d : 'M0 0', mk: a >= 1 ? 'url(#mv-p)' : 'none' }; });
+v.zona = MV_r(1, 1, F.zona, 474, 22); v.temFora = B(F.zona < 1200); v.cad = MV_I.cad; v.notas = dev ? F.notas.filter((n) => !n[3] || n[3].indexOf(C.id) >= 0).map((n) => ({ x: n[0], y: n[1], t: n[2] })) : [];
+// caixas
+const pn = F.nos.find((n) => n.tipo === 'ecra');
+v.nos = F.nos.filter(ve).map((n) => { const m = n.x + n.w / 2, li = n.tipo === 'linha', bd = n.tipo === 'bd', ec = n.tipo === 'ecra', r = n.w / 2;
+return { cls: 'no' + (n.fraco ? ' fraco' : '') + (p.para === n.id && chega && !p.bloqueia ? ' ativo' : ''), nome: n[L],
+d: bd ? 'M' + n.x + ' ' + (n.y + 16) + 'v' + (n.h - 32) + 'c0 9 ' + r * .45 + ' 16 ' + r + ' 16s' + r + '-7 ' + r + '-16v' + -(n.h - 32) + 'c0-9-' + r * .45 + '-16-' + r + '-16s-' + r + ' 7-' + r + ' 16c0 9 ' + r * .45 + ' 16 ' + r + ' 16s' + r + '-7 ' + r + '-16' : MV_r(n.x, n.y, n.w, n.h, 14),
+ico: n.ico ? MV_I[n.ico] : 'M0 0', it: li ? MV_at(n.x + 16, n.y + n.h / 2 - 11, .92) : MV_at(m - 15, n.y + 20, 1.25), tx: li ? n.x + 48 : m, ty: ec ? n.y + n.h + 26 : li ? n.y + n.h / 2 + 6 : bd ? n.y + n.h / 2 + 16 : n.y + n.h - 22, ta: li ? 'start' : 'middle', nc: 'nm' + (n.peq ? ' peq' : '') }; });
+// ecrã do atendedor
+let ec = C.ecra0 || F.ecra0; P.slice(0, i).forEach((q) => { ec = q.ecra || q.ecraJa || ec; }); if (p.ecraJa) ec = p.ecraJa; if (p.ecra && (chega || !tem)) ec = p.ecra;
+const E = pn ? MV_ecra(ec, pn.w) : { p: [], x: [] }; const vivo = p.ecra || p.ecraJa, calmo = { 'x-verm': 'x-forte', 'x-icov': 'ico', 'x-ponto': 'x-pontop' }; v.ecraP = vivo ? E.p : E.p.map((e) => Object.assign({}, e, { c: calmo[e.c] || e.c })); v.ecraX = E.x; v.ecraT = pn ? MV_at(pn.x, pn.y) : MV_at(0, 0);
+// validações
+const jaFoi = (g) => P.slice(0, i).some((q) => q.rota.some((l) => l[0] === g.fio && (l[3] || l[2]) >= g.t));
+const pos = {}; F.vals.forEach((g) => { pos[g.id] = this.troco(D[g.fio], 0, g.t).fim; });
+v.vals = F.vals.filter(ve).map((g) => { const x = pos[g.id][0], y = pos[g.id][1], ja = jaFoi(g), nesta = tem && leg[0] === g.fio && !ja, aqui = nesta && !chega && Math.abs(u - g.t) < .08, passou = ja || (ate[g.fio] || 0) >= g.t || (nesta && u >= g.t && leg[1] < g.t), b = P.slice(0, i + 1).some((q) => q.bloqueia === g.id);
+return { cls: 'gt ' + (b ? 'bloqueou' : p.desvia === g.id && !aqui && passou ? 'desviou' : aqui ? 'agora1' : passou ? 'passou' : ''), x, y, barra: 'M' + x + ' ' + (y - 36) + 'v72', ico: MV_I[g.ico], it: MV_at(x - 10.8, y - 10.8, .9), bx: x + 15, by: y + 14, ok: 'M' + (x + 11.8) + ' ' + (y + 14) + 'l2.5 2.5 4-5', nao: 'M' + (x + 11) + ' ' + (y + 10) + 'l8 8m0-8l-8 8',
+t1: dev ? g.dev[0] : g.cli, t2: dev ? g.dev[1] : '', c1: dev ? 'pq f6' : 'pq', o1: dev || aqui || (b && p.bloqueia === g.id) || (p.desvia === g.id && passou) ? 1 : 0, y1: g.baixo ? y + 40 : dev ? y - (g.alto ? 58 : 46) : y - 44, y2: g.baixo ? y + 57 : y - (g.alto ? 42 : 30) }; });
+// carga e o que fica pelo caminho
+v.soltos = []; const de = (x) => Array.isArray(x) ? x[Math.max(0, j)] : x;
+P.slice(0, i).forEach((q) => (q.cai || []).forEach((c) => v.soltos.push({ o: 1, t: MV_at(pos[c.val][0], pos[c.val][1] + 46), p: MV_CH[c.chip].r })));
+let caiu = false; const leva = {}; if (tem && de(p.leva)) leva[de(p.leva)] = 0;
+if (tem) (p.cai || []).forEach((c) => { const g = F.vals.find((x) => x.id === c.val), f = seg((u - g.t) / .14), a = pos[c.val]; if (f > 0) { caiu = true; v.soltos.push({ o: f, t: MV_at(a[0], a[1] + 46), p: MV_CH[c.chip].r }); if (f < 1) v.soltos.push({ o: 1 - f, t: MV_at(a[0], a[1] + 46 * f), p: MV_CH[c.chip].p }); } else leva[c.chip] = 1; });
+if (tem && (!chega || p.fica || p.bloqueia)) { v.soltos.push({ o: 1, t: MV_at(cx.toFixed(1), cy.toFixed(1)), p: MV_C[caiu && p.depois ? p.depois : de(p.carga) || ''] }); Object.keys(leva).forEach((k) => v.soltos.push({ o: 1, t: MV_at((cx + MV_CH[k].dx).toFixed(1), (cy + MV_CH[k].dy).toFixed(1)), p: MV_CH[k].p })); }
+v.alt = 'Fluxo ' + F.nome + ', cenário ' + C.nome + ', passo ' + (i + 1) + ' de ' + P.length + ': ' + p.cli;
+return v;
+}
+}
+</script>
+</body>
+</html>

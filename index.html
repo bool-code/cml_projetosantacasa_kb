@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:,">
+<title>Portal de Atendimento · fase 3, a Base de Conhecimento no portal · protótipo v0.3</title>
+<style>
+/* ---- The prototype's frame (outside the portal) ---- */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#f0eee9;color:#1a1a1a;font-family:'Inter Variable',Inter,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.5}
+button{font:inherit;color:inherit;cursor:pointer}
+.ps-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;min-height:52px;padding:6px 16px;background:#f0eee9;border-bottom:1.5px solid #1a1a1a}
+.ps-bar-t{font-size:14px;font-weight:600;line-height:1.25;white-space:nowrap}
+.ps-bar-s{font-size:12px;color:#555;line-height:1.3;white-space:nowrap}
+.ps-idx{display:flex;align-items:center;gap:4px;margin-left:auto}
+.ps-idx span{font-size:12px;color:#555;margin-right:4px}
+.ps-idx button{width:30px;height:30px;padding:0;border:1.5px solid #1a1a1a;border-radius:4px;background:#fff;font-size:13px;font-weight:600;line-height:1}
+.ps-idx button[aria-current="true"]{background:#1a1a1a;color:#fff}
+.ps-tag{flex:none;padding:0 6px;border:1.5px dashed #1a1a1a;border-radius:5px;font-size:12px;line-height:18px;white-space:nowrap}
+.ps-wrap{padding:16px;overflow-x:auto}
+.ps-window{width:100%;min-width:1240px;max-width:1480px;margin:0 auto;display:flex;flex-direction:column;height:max(760px,calc(100vh - 150px));background:#f2f2f2;border:1.5px solid #1a1a1a;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.ps-titlebar{flex:none;display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 4px 0 12px;background:#e6e3dc;border-bottom:1px solid #bdbab3;font-size:13px;color:#333}
+.ps-ctl{display:flex;gap:2px}
+.ps-ctl span{display:flex;align-items:center;justify-content:center;width:36px;height:26px}
+.ps-legend{max-width:1480px;margin:0 auto;padding:0 16px 40px}
+.ps-legend h2{margin:8px 0 8px;font-size:13px;font-weight:600;letter-spacing:.025em;text-transform:uppercase;color:#555}
+.ps-legend ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 24px}
+.ps-legend li{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;font-size:14px;line-height:1.45;cursor:pointer}
+.ps-legend li:hover{background:#fff}
+.ps-legend li b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1.5px solid #1a1a1a;border-radius:4px;background:#fff;font-size:12px}
+.ps-legend li[aria-current="true"]{background:#fff;outline:1.5px solid #1a1a1a}
+.ps-legend li[aria-current="true"] b{background:#1a1a1a;color:#fff}
+.ps-legend p{margin:12px 8px 0;font-size:13px;color:#555;max-width:980px}
+
+/* ---- The portal, with the values of the phase 2 prototype v0.5 ---- */
+.pt{flex:1;min-height:0;display:flex;flex-direction:column;background:#f2f2f2;color:#1a1a1a;font-size:16px;line-height:1.5}
+.pt a{color:#1a1a1a}
+.pt a:hover{color:#3a3a3a}
+.pt a:focus-visible,.pt button:focus-visible,.pt input:focus-visible,.pt textarea:focus-visible,.pt select:focus-visible{outline:2px solid #9a212f;outline-offset:2px}
+.pt-header{flex:none;height:64px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative;z-index:3}
+.pt-brand{display:flex;align-items:center;gap:12px;height:64px}
+.pt-brand-b{background:#9a212f;color:#fff;height:64px;padding:0 24px;display:flex;flex-direction:column;justify-content:center}
+.pt-brand-b span:first-child{font-size:11px;letter-spacing:.12em;text-transform:uppercase;line-height:14px}
+.pt-brand-b span:last-child{font-size:17px;line-height:22px}
+.pt-brand>span{color:#4a4a4a;font-size:15px}
+.pt-nav{display:flex;align-items:center;gap:20px;padding-right:24px}
+.pt-nav a.tab{display:flex;align-items:center;height:44px;padding:0 12px;border-bottom:2px solid transparent;text-decoration:none;font-size:16px;white-space:nowrap}
+.pt-nav a.tab[aria-current="page"]{border-bottom-color:#9a212f}
+.pt-nav a.tab:hover{background:#e5e5e5}
+.pt-role{border:1px solid #1a1a1a;padding:3px 8px;font-size:13px;line-height:18px}
+.pt-sair{display:flex;align-items:center;gap:8px;text-decoration:none;font-size:15px;font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;background:#fff;color:#1a1a1a;border:1px solid #1a1a1a;border-radius:0;font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap}
+.btn:hover{background:#e5e5e5}
+.btn.ink{background:#1a1a1a;color:#fff}
+.btn.ink:hover{background:#3a3a3a;border-color:#3a3a3a}
+.btn.crimson{background:#9a212f;border-color:#9a212f;color:#fff;height:44px;padding:0 20px}
+.btn.crimson:hover{background:#7f1b27}
+.btn.sm{height:32px;padding:0 12px;font-size:14px}
+.btn[aria-expanded="true"]{background:#1a1a1a;color:#fff}
+.btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+.btn svg,.lnk svg,.pt-sair svg{flex:none}
+.lnk{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;color:#1a1a1a}
+.lnk:hover{color:#3a3a3a}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border:1px solid #1a1a1a;color:#1a1a1a;background:#fff;font-size:13px;font-weight:500;line-height:1;white-space:nowrap}
+.chip.dash{border-style:dashed}
+.chip.crimson{border-color:#9a212f;color:#9a212f}
+.chip.solid{background:#9a212f;border-color:#9a212f;color:#fff;font-weight:600}
+.pt-body{flex:1;min-height:0;display:flex}
+.pt-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.pt-scroll{flex:1;min-height:0;overflow-y:auto}
+.pt-page{max-width:1280px;margin:0 auto;padding:32px 24px 40px}
+.pt-h1{display:flex;align-items:center;gap:12px}
+.pt-h1>span{width:24px;height:2px;background:#9a212f}
+.pt-h1 h1{margin:0;font-size:24px;font-weight:500;line-height:32px}
+.card{background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.12);padding:24px}
+.card+.card{margin-top:16px}
+.card h2{margin:0 0 16px;font-size:18px;font-weight:500;line-height:26px}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.muted{color:#4a4a4a;font-size:15px}
+.small{font-size:14px;color:#6f6f6f}
+.fld-l{display:block;font-size:15px;font-weight:600}
+.fld{display:block;width:100%;height:44px;margin-top:8px;padding:0 12px;background:#fff;border:1px solid #b5b5b5;border-radius:2px;font:inherit;font-size:16px;color:#1a1a1a}
+textarea.fld{height:92px;padding:10px 12px;resize:vertical;line-height:1.5}
+.seg{display:inline-flex;border:1px solid #1a1a1a}
+.seg button{appearance:none;height:38px;padding:0 16px;border:0;background:#fff;font-size:15px;font-weight:600}
+.seg button[aria-pressed="true"]{background:#1a1a1a;color:#fff}
+.grid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+.kb-open .grid2{grid-template-columns:minmax(0,1fr)}
+.path{margin:0;padding:12px 16px;background:#f2f2f2;border:1px dashed #b5b5b5;display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px;font-size:15px}
+.path dt{color:#6f6f6f}
+.path dd{margin:0;overflow-wrap:anywhere}
+.radio{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border:1px solid #b5b5b5;border-radius:2px;background:#fff;font-size:15px}
+.radio+.radio{margin-top:8px}
+.radio i{flex:none;width:18px;height:18px;border:1.5px solid #1a1a1a;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.radio.on{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.radio.on i{border-color:#fff}
+.radio.on i::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+.pt-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 24px;background:#fff;border-top:1px solid #b5b5b5}
+
+/* ---- The panel «Base de Conhecimento» ---- */
+.kb{flex:none;width:560px;display:none;flex-direction:column;background:#fff;border-left:1px solid #1a1a1a;box-shadow:-4px 0 12px rgba(0,0,0,.10);position:relative;z-index:2}
+.kb-open .kb{display:flex}
+.kb-head{flex:none;padding:16px 20px 12px;border-bottom:1px solid #e5e5e5}
+.kb-head-r{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kb-title{display:flex;align-items:center;gap:12px}
+.kb-title>span{width:16px;height:2px;background:#9a212f}
+.kb-title h2{margin:0;font-size:18px;font-weight:500;line-height:26px}
+.kb-x{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid transparent;background:none;padding:0}
+.kb-x:hover{background:#e5e5e5}
+.kb-state{display:flex;align-items:flex-start;gap:8px;margin:6px 0 0;font-size:13px;line-height:1.45;color:#4a4a4a}
+.kb-state i{flex:none;width:8px;height:8px;margin-top:5px;background:#1a1a1a}
+.kb-state.only i{background:#fff;border:1.5px solid #1a1a1a}
+.kb-body{flex:1;min-height:0;overflow-y:auto;padding:20px}
+.kb-foot{flex:none;padding:12px 20px 14px;border-top:1px solid #e5e5e5;background:#fff}
+.kb-ask{display:flex;gap:8px}
+.kb-ask input{flex:1;min-width:0;height:44px;margin:0}
+.kb-ask .btn{height:44px}
+.kb-foot p{margin:8px 0 0;font-size:13px;line-height:1.4;color:#6f6f6f}
+.notice{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid #1a1a1a;background:#f2f2f2;font-size:15px;line-height:1.45}
+.notice svg{flex:none;margin-top:2px}
+.kb-h3{margin:24px 0 8px;font-size:15px;font-weight:600}
+.ex{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:8px 12px;border:1px solid #b5b5b5;border-radius:2px;background:#fff;text-align:left;font-size:15px;line-height:1.4}
+.ex+.ex{margin-top:8px}
+.ex:hover{background:#e5e5e5}
+.q{display:flex;justify-content:flex-end;margin:0 0 16px}
+.q div{max-width:88%;padding:10px 14px;background:#1a1a1a;color:#fff;font-size:15px;line-height:1.45}
+.a{margin:0 0 24px}
+.a-k{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6f6f6f;margin:0 0 6px}
+.a p{margin:0 0 10px;font-size:15.5px;line-height:1.55}
+.src{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #b5b5b5;border-radius:2px;margin-top:12px}
+.src-t{flex:1;min-width:0;font-size:14px;line-height:1.35;font-weight:500}
+.src-k{display:block;font-size:12px;font-weight:400;color:#6f6f6f}
+.sug{margin-top:12px;padding:14px;border:1px dashed #1a1a1a;background:#f2f2f2}
+.sug-k{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#4a4a4a}
+.sug p{margin:4px 0 0;font-size:14px;color:#4a4a4a}
+.sug b{display:block;margin:6px 0 12px;font-size:15px;font-weight:600;line-height:1.4}
+.fb{margin-top:14px;padding-top:12px;border-top:1px solid #e5e5e5}
+.fb-f{min-width:0;margin:12px 0 0;padding:0;border:0}
+.fb-f legend{padding:0;font-size:14px}
+.fb-f p{margin:2px 0 0;font-size:13px}
+.fb-f label{display:flex;align-items:center;gap:10px;margin-top:6px;padding:8px 10px;border:1px solid #b5b5b5;border-radius:2px;cursor:pointer}
+.fb-f input{flex:none;width:20px;height:20px;margin:0;accent-color:#1a1a1a}
+.res{list-style:none;margin:12px 0 0;padding:0}
+.res li{padding:12px 0;border-top:1px solid #e5e5e5}
+.res li:last-child{border-bottom:1px solid #e5e5e5}
+.res-h{display:flex;align-items:flex-start;gap:10px}
+.res-n{flex:none;width:20px;font-size:14px;color:#6f6f6f;line-height:24px}
+.res-t{flex:1;min-width:0;font-size:15px;font-weight:500;line-height:1.4}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0 30px}
+.tags span{padding:1px 8px;background:#f2f2f2;border:1px solid #e5e5e5;font-size:12.5px;color:#4a4a4a}
+.res-a{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:10px 0 0 30px}
+.back{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-4px 0 12px}
+.f-title{margin:8px 0 0;font-size:17px;font-weight:600;line-height:1.35}
+.f-meta{margin:12px 0 0;display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;font-size:13.5px;line-height:1.45}
+.f-meta dt{color:#6f6f6f}
+.f-meta dd{margin:0}
+.tabs{display:flex;gap:0;margin:16px -20px 0;padding:0 20px;border-bottom:1px solid #b5b5b5}
+.tabs button{appearance:none;height:40px;padding:0 9px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;font-size:14px;white-space:nowrap}
+.tabs button:hover{background:#e5e5e5}
+.tabs button[aria-selected="true"]{border-bottom-color:#9a212f;font-weight:600}
+.sec{margin:20px 0 0}
+.sec h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.sec p{margin:0 0 8px;font-size:15px;line-height:1.55}
+.sec ul{margin:0;padding:0;list-style:none}
+.sec ul li{position:relative;padding:0 0 6px 18px;font-size:15px;line-height:1.5}
+.sec ul li::before{content:"";position:absolute;left:0;top:9px;width:7px;height:7px;background:#1a1a1a}
+.two{display:grid;grid-template-columns:1fr 1fr;border:1px solid #b5b5b5}
+.two>div{padding:0 0 8px}
+.two>div+div{border-left:1px solid #b5b5b5}
+.two h4{margin:0 0 10px;padding:8px 12px;background:#1a1a1a;color:#fff;font-size:14px;font-weight:600}
+.two ul{padding:0 12px}
+.two ul li{font-size:14px;line-height:1.45}
+.two .no li::before{background:#fff;border:2px solid #9a212f}
+.tq{padding:14px 0;border-top:1px solid #e5e5e5}
+.tq:last-of-type{border-bottom:1px solid #e5e5e5}
+.tq-r{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.tq-t{flex:1;min-width:0;font-size:15px;font-weight:500;line-height:1.45}
+.tq .seg button{height:34px;padding:0 14px;font-size:14px}
+.out{margin:10px 0 0;padding:10px 12px;border-left:2px solid #9a212f;background:#f2f2f2;font-size:14.5px;line-height:1.5}
+.out-k{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6f6f6f}
+.out .row{margin-top:8px}
+.silent{margin:8px 0 0;font-size:13.5px;color:#6f6f6f}
+.acts{list-style:none;margin:8px 0 0;padding:0}
+.acts li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #e5e5e5;font-size:15px;font-weight:500;line-height:1.4}
+.acts li:last-child{border-bottom:1px solid #e5e5e5}
+.prog{display:flex;align-items:center;gap:12px;margin:12px 0 4px;font-size:14px;font-weight:600}
+.prog div{flex:1;height:6px;background:#e5e5e5}
+.prog div i{display:block;height:100%;background:#1a1a1a}
+.steps{list-style:none;margin:8px 0 0;padding:0}
+.steps li{border-top:1px solid #e5e5e5}
+.steps li:last-child{border-bottom:1px solid #e5e5e5}
+.steps label{display:flex;gap:12px;align-items:flex-start;padding:12px 0;font-size:15px;line-height:1.5;cursor:pointer}
+.steps input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:#1a1a1a}
+.steps .n{flex:none;width:18px;font-weight:600;color:#9a212f}
+.steps li.done span.t{color:#6f6f6f}
+.done-note{margin:12px 0 0;padding:10px 12px;background:#f2f2f2;border:1px solid #b5b5b5;font-size:14px}
+.ct{padding:12px 14px;border:1px solid #e5e5e5;border-left:3px solid #b5b5b5}
+.ct+.ct{margin-top:8px}
+.ct-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ct-c{font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6f6f6f}
+.ct-v{margin:6px 0 0;font-size:15px;font-weight:500;line-height:1.45;overflow-wrap:anywhere}
+.ct-w{margin:2px 0 0;font-size:14px;color:#4a4a4a;line-height:1.45}
+.ct.no{border-color:#9a212f;border-left-color:#9a212f;background:#fbf3f4}
+.ct.yes{border-left-color:#1a1a1a}
+.plain{margin:12px 0 0;padding:16px;border:1px solid #b5b5b5;background:#fff;font-family:inherit;font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.quiet{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;padding:10px 12px;background:#f2f2f2;border:1px solid #e5e5e5;font-size:14px;line-height:1.45;color:#4a4a4a}
+.quiet svg{flex:none;margin-top:2px}
+.toast{position:absolute;left:20px;right:20px;bottom:120px;z-index:5;padding:10px 14px;background:#1a1a1a;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+
+<div class="ps-bar" aria-label="Navegação do protótipo">
+  <div>
+    <div class="ps-bar-t">Portal de Atendimento · Fase 3 · A Base de Conhecimento no portal</div>
+    <div class="ps-bar-s">Proposta · v0.3 · 2026-12-23 · rascunho</div>
+  </div>
+  <span class="ps-tag">Protótipo · dados fictícios</span>
+  <div class="ps-idx" id="ps-idx"><span>Ecrãs</span></div>
+</div>
+
+<div class="ps-wrap">
+<section class="ps-window" aria-label="O portal">
+  <div class="ps-titlebar" aria-hidden="true"><span>Portal de Atendimento · Espaço Santa Casa</span><span class="ps-ctl"><span><span style="display:block;width:12px;height:1px;background:#333"></span></span><span><span style="display:block;width:10px;height:10px;border:1px solid #333"></span></span><span style="font-size:15px;line-height:1">×</span></span></div>
+
+  <div class="pt" id="pt">
+    <header class="pt-header">
+      <div class="pt-brand">
+        <div class="pt-brand-b"><span>Santa Casa</span><span>Espaço Santa Casa</span></div>
+        <span>Saldanha</span>
+      </div>
+      <nav class="pt-nav" aria-label="Navegação principal">
+        <a class="tab" href="#" data-act="noop" aria-current="page">Agenda</a>
+        <a class="tab" href="#" data-act="noop">Pedidos</a>
+        <a class="tab" href="#" data-act="noop">Ficha do cidadão</a>
+        <button type="button" class="btn" id="kb-toggle" data-act="toggle" aria-expanded="false" aria-controls="kb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Base de Conhecimento</button>
+        <span class="pt-role">Atendedor</span>
+        <a class="pt-sair" href="#" data-act="noop"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>Sair</a>
+      </nav>
+    </header>
+
+    <div class="pt-body">
+      <div class="pt-main">
+        <div class="pt-scroll">
+          <main class="pt-page">
+            <div class="row" style="justify-content:space-between">
+              <div class="row" style="gap:16px">
+                <a class="btn" href="#" data-act="noop"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Agenda</a>
+                <div class="pt-h1"><span aria-hidden="true"></span><h1>Registo ESC-2026-000516</h1></div>
+              </div>
+              <div class="row">
+                <button type="button" class="btn" data-act="noop"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg>Pôr em espera</button>
+                <div class="seg" role="group" aria-label="Passo"><button type="button" aria-pressed="true">Registo</button><button type="button" aria-pressed="false" data-act="noop">Fecho</button></div>
+              </div>
+            </div>
+            <div class="row" style="margin-top:12px">
+              <span class="muted">Senha</span><b style="font-size:18px">A046</b>
+              <span class="chip">Atendimento geral</span>
+              <span class="small">Início 11:28</span>
+            </div>
+
+            <section class="card" style="margin-top:24px;padding:14px 24px" aria-label="Cidadão">
+              <div class="row" style="justify-content:space-between">
+                <div class="row"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Sem cidadão associado</span></div>
+                <button type="button" class="btn" data-act="noop">Identificar</button>
+              </div>
+            </section>
+
+            <section class="card" aria-labelledby="as1">
+              <h2 id="as1">Assunto 1</h2>
+              <div class="grid2">
+                <div>
+                  <label class="fld-l" for="f-proc">O que o cidadão veio procurar, nas palavras dele</label>
+                  <textarea class="fld" id="f-proc">Tem uma ideia para um projeto de apoio a pessoas idosas que vivem sozinhas e quer saber se a Santa Casa tem algum programa que o ajude a arrancar.</textarea>
+                  <div class="row" style="justify-content:space-between;margin-top:20px">
+                    <label class="fld-l" for="f-class">Classificação</label>
+                    <button type="button" class="lnk" data-act="open"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>Procurar na Base de Conhecimento</button>
+                  </div>
+                  <select class="fld" id="f-class"><option>Programas de Capacitação para o Empreendedorismo Social e de Impacto - Casa do Impacto</option></select>
+                </div>
+                <div>
+                  <span class="fld-l">O caminho da classificação</span>
+                  <dl class="path" style="margin-top:8px">
+                    <dt>Tema</dt><dd>Voluntariado, doações e apoio a projetos</dd>
+                    <dt>Subtema</dt><dd>Aceleração, capacitação e incubação - Empreendedorismo</dd>
+                    <dt>Motivo</dt><dd><b style="font-weight:600">Programas de Capacitação para o Empreendedorismo Social e de Impacto - Casa do Impacto</b></dd>
+                    <dt>Nível máximo</dt><dd>Informar e encaminhar</dd>
+                  </dl>
+                </div>
+              </div>
+              <div style="margin-top:24px;padding-top:20px;border-top:1px dashed #b5b5b5" class="grid2">
+                <div>
+                  <span class="fld-l" style="margin-bottom:8px">A quem respeita este assunto</span>
+                  <div class="radio on"><i></i>À pessoa ao balcão: Cidadão não identificado</div>
+                  <div class="radio"><i></i>A outra pessoa</div>
+                </div>
+                <div>
+                  <span class="fld-l" style="margin-bottom:8px">Pessoa de contacto</span>
+                  <div class="radio on"><i></i>A pessoa ao balcão</div>
+                  <div class="radio"><i></i>Outra pessoa</div>
+                </div>
+              </div>
+            </section>
+            <button type="button" class="btn" style="margin-top:16px" data-act="noop"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Outro assunto</button>
+          </main>
+        </div>
+        <div class="pt-foot">
+          <span class="small">1 assunto · classificação completa</span>
+          <button type="button" class="btn crimson" data-act="noop">Passar ao fecho</button>
+        </div>
+      </div>
+
+      <aside class="kb" id="kb" aria-label="Base de Conhecimento">
+        <div class="kb-head">
+          <div class="kb-head-r">
+            <div class="kb-title"><span aria-hidden="true"></span><h2>Base de Conhecimento</h2></div>
+            <div class="row" style="gap:4px">
+              <button type="button" class="btn sm" data-act="nova">Nova pergunta</button>
+              <button type="button" class="kb-x" data-act="close" aria-label="Fechar a Base de Conhecimento"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            </div>
+          </div>
+          <p class="kb-state" id="kb-state" role="status"></p>
+        </div>
+        <div class="kb-body" id="kb-body"></div>
+        <div class="kb-foot">
+          <form class="kb-ask" id="kb-ask">
+            <label class="sr" for="kb-in">Pergunta</label>
+            <input class="fld" id="kb-in" type="text" autocomplete="off" placeholder="Escreva a pergunta, sem dados do cidadão">
+            <button type="submit" class="btn ink" id="kb-send">Perguntar</button>
+          </form>
+          <p>Não escreva dados que identifiquem o cidadão. Nada do que aqui se faz fica escrito no registo.</p>
+        </div>
+        <div class="toast" id="toast" role="status" hidden></div>
+      </aside>
+    </div>
+  </div>
+</section>
+</div>
+
+<div class="ps-legend">
+  <h2>O que cada ecrã mostra</h2>
+  <ol id="ps-legend"></ol>
+  <p>O conteúdo da ficha SVC-080 segue um artigo de exemplo da Base de Conhecimento. Os contactos, a morada, as fichas SVC-082 e SVC-094 e o cidadão ao balcão são inventados, tal como a resposta do ecrã 11, que cita a SVC-094. As ligações para fora do portal não abrem nada neste protótipo.</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- content ----------
+  var EXT = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+  function L(t) { return '<a href="#" data-act="ext">' + t + '</a>'; }
+  var MAIL = 'programas.exemplo@exemplo.pt';
+  var MORADA = 'Rua Exemplo, 1, 1000-000 Lisboa';
+
+  var F080 = {
+    code: 'SVC-080',
+    title: 'Programas de Capacitação para o Empreendedorismo Social e de Impacto - Casa do Impacto',
+    nivel: 'Informar e encaminhar',
+    classif: 'Voluntariado, doações e apoio a projetos > Aceleração, capacitação e incubação - Empreendedorismo > Programas de Capacitação para o Empreendedorismo Social e de Impacto - Casa do Impacto',
+    resumo: 'A Casa do Impacto é a incubadora de impacto social e ambiental da Santa Casa. Apoia empreendedores e organizações com projetos que respondem a problemas sociais ou ambientais, através de programas gratuitos de aceleração: formação, mentoria e, em alguns casos, bolsa ou prémio. As candidaturas abrem em períodos definidos e fazem-se só online, no site. Aqui ajudo-o a identificar o programa adequado e a perceber como se candidatar; a seleção é feita pela equipa da Casa do Impacto.',
+    tags: ['tenho uma ideia', 'quero criar um negócio', 'quero criar uma empresa social', 'ajuda para o meu projeto', 'bolsa para empreendedores', 'apoio a startups', 'empreendedorismo social'],
+    faz: ['Mostra a ' + L('página dos programas') + ' e ajuda a identificar o mais adequado ao projeto', 'Verifica se as candidaturas estão abertas e mostra prazos e regulamento', 'Explica o que a candidatura pede e onde se submete', 'Dá o e-mail da equipa para dúvidas que o site não esclarece'],
+    naofaz: ['Não avalia a elegibilidade nem o mérito do projeto', 'Não avalia o potencial de colaboração com serviços da SCML', 'Não recebe candidaturas: só são válidas as submetidas no site, dentro do prazo', 'Não dá pontos de situação de candidaturas'],
+    destina: 'Empreendedores, equipas e organizações (incluindo startups e entidades da economia social) com uma ideia ou um projeto inovador de impacto social ou ambiental, alinhado com os Objetivos de Desenvolvimento Sustentável. <b>Não é um apoio social a pessoas ou famílias.</b>',
+    programas: [L('RISE for Impact') + ' — projetos da <b>área social</b> em fase inicial, a validar a ideia, o produto ou o modelo de negócio', L('Triggers') + ' — ideias e soluções focadas na <b>sustentabilidade ambiental</b>', L('Impact Journey') + ' — jovens que querem dar os primeiros passos no empreendedorismo de impacto', L('Santa Casa Challenge') + ' — concurso com prémios para soluções tecnológicas, com um tema por edição'],
+    triagem: [
+      { q: 'Tem uma ideia ou um projeto que responde a um problema social ou ambiental?', on: 'n', out: 'não é este serviço; perceber o que procura e encaminhar.', next: [['nova', '', 'Fazer outra pergunta']] },
+      { q: 'Procura sobretudo um espaço para trabalhar?', on: 's', out: 'informação na ficha SVC-082 (Incubação).', next: [['ficha', 'SVC-082', 'Abrir a ficha SVC-082']] },
+      { q: 'Procura financiamento para um projeto social de uma instituição já constituída?', on: 's', out: 'A resposta pode estar num destes programas ou também na ficha SVC-094 (Apoiar Mais). A equipa da Casa do Impacto pode ajudar nesta triagem → enviar email para equipa da Casa do Impacto', next: [['semficha', 'SVC-094', 'Abrir a ficha SVC-094'], ['tab', 'contactos', 'Ver os contactos']] },
+      { q: 'O projeto é sobretudo ambiental?', on: 's', out: 'mostrar primeiro o ' + L('Triggers') + '.', next: [] },
+      { q: 'Já se candidatou?', on: 's', out: 'Ação 3.', acao: 3, next: [['acao', '3', 'Seguir a Ação 3']] }
+    ],
+    acoes: [
+      { n: 1, t: 'Quer candidatar-se a um programa', steps: [
+        'Pede ao utente/visitante que descreva o projeto em duas frases e diga em que fase está (ideia, teste, já a funcionar).',
+        'Abre a ' + L('página dos programas') + ' e, com as respostas da triagem, mostra o programa mais adequado.',
+        'Verifica se as candidaturas estão abertas e mostra o prazo e o regulamento (PDF na página do programa).',
+        'Abertas → mostra o formulário e explica o que é pedido (ver Documentos). Avisa que o formulário não pode ser alterado depois de submetido e que algumas fases são presenciais e obrigatórias.',
+        'Fechadas → sugere a ' + L('newsletter') + ' e as redes sociais da Casa do Impacto para saber quando abrem.',
+        'Para dúvidas sobre o programa ou a candidatura, dá o e-mail ' + L(MAIL) + '.'] },
+      { n: 2, t: 'Quer conhecer a Casa do Impacto ou ir a uma sessão', steps: [
+        'Verifica no ' + L('site') + ' e nas redes sociais se há sessão de esclarecimento ou evento agendado.',
+        'Se houver, apoia na inscrição; se não, sugere a ' + L('newsletter') + '.',
+        'Dá a morada: ' + L(MORADA) + '. Muitos eventos são gratuitos e abertos mediante inscrição.'] },
+      { n: 3, t: 'Já se candidatou', steps: [
+        'Explica: «Daqui não temos acesso às candidaturas. A Casa do Impacto comunica por e-mail e anuncia os selecionados no site e nas redes sociais.»',
+        'Dá o e-mail ' + L(MAIL) + ' e pede que indique o nome do projeto e o programa.'] }
+    ],
+    docs: 'Nada é entregue no ESC: a candidatura é toda online. Os elementos variam por programa e constam do regulamento. Exemplo — ' + L('RISE for Impact') + ': formulário de candidatura, vídeo de apresentação até 3 minutos e declaração de compromisso de honra assinada por cada candidato (ou pelo representante legal, no caso de empresas).',
+    contactos: [
+      { c: 'E-mail', v: 'Contacto preferencial: ' + L(MAIL), w: 'Dúvidas sobre programas, candidaturas e eventos', m: 'yes' },
+      { c: 'Telefone', v: '210 000 000 (dias úteis, 9h–18h)', w: 'Informações gerais', m: 'yes' },
+      { c: 'Presencial', v: L(MORADA) + ' (dias úteis, 9h–18h)', w: 'Eventos, sessões de esclarecimento e visitas', m: '' },
+      { c: 'Pós-laboral e fim de semana', v: 'Sem atendimento telefónico nem presencial. O utente pode enviar e-mail; o pedido é tratado em dia útil', w: 'Pedidos fora de horas', m: '' },
+      { c: 'Online', v: L('Página de contactos') + ' · ' + L('Newsletter'), w: 'Contactos, redes sociais e novidades sobre candidaturas', m: '' },
+      { c: 'Interno', v: 'Diretor do núcleo (exemplo) | nome.exemplo@exemplo.pt | 910 000 000', w: 'Encaminhamento operacional (1.º contacto)', m: 'no' },
+      { c: 'Interno', v: 'Segundo contacto do núcleo (exemplo) | outro.nome@exemplo.pt', w: 'Encaminhamento operacional na ausência do 1.º contacto', m: 'no' },
+      { c: 'Interno', v: 'Diretor do departamento (exemplo) | direcao.exemplo@exemplo.pt | 910 000 001', w: 'Escalamento: situações urgentes ou sensíveis', m: 'no' }
+    ],
+    cond: [
+      ['Custos', 'Gratuito. Alguns programas atribuem bolsa ou prémio, que variam por edição. Exemplo - RISE for Impact, 7.ª edição: bolsa de 500 € por mês na fase de aceleração e prémios de 5000 €, 3000 € e 2000 € aos três primeiros, que recebem também 12 meses de incubação gratuita.'],
+      ['Tempo estimado de resposta', 'Depende do calendário de cada programa (prazo de candidatura e datas das fases, publicados na página). Resposta a e-mails: 3 dias úteis (máximo)'],
+      ['Quando escalar', ['Quer saber se o projeto é elegível, como está a candidatura ou mais sobre os projetos residentes → ' + L(MAIL) + '.', 'Empresa ou instituição que quer colaborar com a Casa do Impacto, ou reclamação → Diretor do núcleo (exemplo) (na ausência, Segundo contacto do núcleo (exemplo)).', 'Situação urgente, sensível ou sem resposta da equipa → Diretor do departamento (exemplo).']],
+      ['Territorialização', 'Não aplicável. Algumas fases dos programas são presenciais, na Casa do Impacto, em Lisboa.'],
+      ['Protocolo aplicável', 'Sem protocolo específico.'],
+      ['Ferramentas e sistemas', L('Programas de aceleração') + ' · ' + L('Santa Casa Challenge') + ' · ' + L('Newsletter') + ' · ' + L('Site da Casa do Impacto')]
+    ],
+    inst: [['Responsável institucional', 'Diretor do departamento (exemplo)'], ['Gestor do conhecimento', '[A CONFIRMAR PELA ÁREA]'], ['Ligação à Base de Conhecimento', 'SVC-080']]
+  };
+
+  var F082 = {
+    code: 'SVC-082',
+    title: 'Incubação (exemplo)',
+    plain: 'INCUBAÇÃO - TEXTO DE EXEMPLO\n\nTexto inventado para o protótipo. Ocupa o lugar de uma ficha escrita em texto corrido, sem as secções habituais.\n\nPrimeiro parágrafo de exemplo, com a descrição do serviço escrita de seguida, sem títulos.\n\nSegundo parágrafo de exemplo: quem pode pedir, o que é preciso e a quem se dirige, tudo na mesma frase, sem lista de perguntas nem ações numeradas.\n\nContacto de exemplo: geral.exemplo@exemplo.pt · 210 000 001'
+  };
+
+  var OTHERS = [
+    { code: 'SVC-082', title: 'Incubação (exemplo)', tags: ['espaço para trabalhar', 'incubadora', 'projetos residentes'] },
+    { code: 'SVC-094', title: 'Apoiar Mais (exemplo)', tags: ['financiamento', 'instituição já constituída', 'projeto social'] }
+  ];
+
+  var ANSWERS = {
+    a1: { p: ['Sim. A Casa do Impacto, a incubadora de impacto social e ambiental da Santa Casa, tem programas gratuitos de aceleração, com formação, mentoria e, em alguns casos, bolsa ou prémio.', 'As candidaturas abrem em períodos definidos e fazem-se só online, no site. O Espaço Santa Casa ajuda a identificar o programa e explica como se faz a candidatura; a seleção é da equipa da Casa do Impacto. Não é um apoio social a pessoas ou famílias.'], acao: 1 },
+    a2: { p: ['Do Espaço Santa Casa não há acesso às candidaturas, nem se dá o ponto de situação.', 'A Casa do Impacto comunica por e-mail e anuncia os selecionados no site e nas redes sociais. O cidadão pode escrever para o e-mail da equipa, com o nome do projeto e o programa.'], acao: 3 },
+    // Hand-made for the mockup: it cites two fichas, so that the panel can ask which one the feedback is about.
+    a3: { p: ['A resposta pode estar num dos programas da Casa do Impacto ou no Apoiar Mais, que trata do financiamento de projetos sociais de instituições já constituídas.', 'Os programas da Casa do Impacto são gratuitos e de aceleração, com formação, mentoria e, em alguns casos, bolsa ou prémio; as candidaturas fazem-se só online, no site. A equipa da Casa do Impacto pode ajudar nesta triagem.'], src: [F080, OTHERS[1]] }
+  };
+  var Q3 = 'Há algum apoio para uma instituição já constituída que procura financiamento para um projeto social?';
+  function srcsOf(it) { return ANSWERS[it.id].src || [F080]; }
+  var EXAMPLES = [
+    ['Há algum apoio para quem tem uma ideia de negócio social?', 'a1'],
+    ['Candidatou-se a um programa da Casa do Impacto e quer saber o resultado', 'a2'],
+    ['A Santa Casa empresta dinheiro para abrir um café?', 'nc']
+  ];
+
+  var MOTIVOS = [
+    'A ficha não tem esta informação',
+    'A informação da ficha está desatualizada',
+    'A informação da ficha é pouco clara ou parcial',
+    'A resposta não corresponde ao que a ficha diz',
+    'Não era a ficha certa para a pergunta'
+  ];
+
+  var LEGEND = [
+    'O registo com o painel fechado. O botão «Base de Conhecimento» do cabeçalho, ou «Procurar na Base de Conhecimento» junto da classificação, abre o painel vazio: o aviso sobre os dados do cidadão, o campo e três exemplos.',
+    'Uma pergunta livre e a resposta: texto curto, a ficha de onde saiu, «Abrir ficha», e a sugestão da ação que parece aplicar-se, que o atendedor confirma ou põe de parte. Por baixo, «A informação estava completa?», com dois botões.',
+    'A ficha aberta dentro do painel: resumo, o papel do Espaço em duas colunas, a quem se destina, e os separadores. A ligação para o original abre o BookStack noutra janela.',
+    'Triagem guiada: as perguntas da ficha, pelas palavras da ficha, com Sim e Não. Onde a ficha diz o que se segue, aparece o passo seguinte; onde não diz, o atendedor escolhe a ação.',
+    'Uma ação da ficha: passos numerados com visto, o progresso «3 de 6», as ligações da ficha e o caminho de volta às perguntas.',
+    'Os contactos da ficha, desenhados pelo portal: «Não dar ao utente» e «Dar ao utente» onde a ficha o diz, nada onde a ficha não diz.',
+    'Uma pergunta que as fichas não cobrem: o painel diz que não encontrou, mostra as fichas mais próximas e não inventa resposta. A pergunta fica registada como informação em falta.',
+    'Uma ficha que não foi possível separar em perguntas e passos: aparece em texto, tal como está escrita, com uma nota discreta.',
+    'O painel sem respostas escritas, só com a pesquisa: o mesmo campo devolve uma lista ordenada de fichas, com as etiquetas e «Abrir ficha». A triagem guiada continua a funcionar.',
+    'Informação incompleta: o motivo. Por baixo da resposta, o atendedor escolhe «Informação incompleta» e indica o que faltou, numa lista de cinco motivos, sem texto livre. Fica registado com a pergunta e, ao guardar, segue um email, com a pergunta e a resposta, para o Responsável da informação da área ou para o contacto de informática, conforme o motivo.',
+    'Resposta com mais de uma ficha: a que ficha se refere. Quando a resposta cita duas ou mais fichas e o motivo é sobre a ficha, o painel pergunta «A que ficha se refere?» e o atendedor assinala uma ou mais. Segue um email por ficha assinalada.'
+  ];
+
+  // ---------- state ----------
+  var S;
+  function fresh() { return { open: false, mode: 'respostas', view: 'vazio', thread: [], ficha: 'SVC-080', tab: 'resumo', acao: 0, ticks: {}, tri: {} }; }
+  function preset(n) {
+    var s = fresh(); s.open = n !== 1;
+    if (n === 2 || n === 10) { s.view = 'conversa'; s.thread = [{ t: 'q', x: EXAMPLES[0][0] }, { t: 'a', id: 'a1' }]; }
+    if (n >= 3 && n <= 6) { s.view = 'ficha'; s.thread = [{ t: 'q', x: EXAMPLES[0][0] }, { t: 'a', id: 'a1' }]; }
+    if (n === 4) { s.tab = 'triagem'; s.tri = { 0: 's', 1: 'n', 2: 'n', 3: 's', 4: 's' }; }
+    if (n === 5) { s.tab = 'acoes'; s.acao = 1; s.ticks = { 1: [true, true, true] }; s.tri = { 0: 's', 1: 'n', 2: 'n', 3: 'n', 4: 'n' }; }
+    if (n === 6) { s.tab = 'contactos'; }
+    if (n === 7) { s.view = 'conversa'; s.thread = [{ t: 'q', x: EXAMPLES[2][0] }, { t: 'nc' }]; }
+    if (n === 8) { s.view = 'ficha'; s.ficha = 'SVC-082'; s.thread = [{ t: 'q', x: EXAMPLES[2][0] }, { t: 'nc' }]; }
+    if (n === 9) { s.mode = 'pesquisa'; s.view = 'conversa'; s.thread = [{ t: 'q', x: EXAMPLES[0][0] }, { t: 'res', x: EXAMPLES[0][0] }]; }
+    if (n === 10) { s.thread[1].fb = { s: 'edit', m: 1 }; }
+    if (n === 11) { s.view = 'conversa'; s.thread = [{ t: 'q', x: Q3 }, { t: 'a', id: 'a3', fb: { s: 'edit', m: 0, f: { 'SVC-094': true } } }]; }
+    return s;
+  }
+  function screenOf(s) {
+    if (!s.open || s.view === 'vazio') return s.mode === 'pesquisa' ? 9 : 1;
+    if (s.view === 'ficha') {
+      if (s.ficha !== 'SVC-080') return 8;
+      if (s.tab === 'triagem') return 4;
+      if (s.tab === 'acoes') return 5;
+      if (s.tab === 'contactos') return 6;
+      return 3;
+    }
+    if (s.mode === 'pesquisa') return 9;
+    var last = s.thread[s.thread.length - 1];
+    if (last && last.t === 'nc') return 7;
+    if (last && last.id === 'a3') return 11;
+    return last && last.fb && last.fb.s === 'edit' ? 10 : 2;
+  }
+
+  // ---------- render ----------
+  function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function btn(act, arg, label, cls) { return '<button type="button" class="' + (cls || 'btn sm') + '" data-act="' + act + '" data-arg="' + esc(arg) + '">' + label + '</button>'; }
+  function chipCode(c) { return '<span class="chip">' + c + '</span>'; }
+  var INFO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
+
+  function vEmpty() {
+    var h = '<div class="notice">' + INFO + '<div><b>Não escreva dados que identifiquem o cidadão</b>: nome, NIF, NISS, morada ou contactos. Descreva só a situação.</div></div>';
+    h += '<p style="margin:16px 0 0;font-size:15px;color:#4a4a4a">' + (S.mode === 'pesquisa'
+      ? 'Escreva o que procura. A pesquisa devolve as fichas mais próximas, por ordem.'
+      : 'As respostas são escritas por um sistema de inteligência artificial, só a partir das fichas da Base de Conhecimento, e indicam sempre a ficha de onde saíram.') + '</p>';
+    h += '<h3 class="kb-h3">Exemplos de perguntas</h3>';
+    EXAMPLES.forEach(function (e, i) {
+      h += '<button type="button" class="ex" data-act="ex" data-arg="' + i + '"><span>' + esc(e[0]) + '</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>';
+    });
+    return h;
+  }
+
+  function srcChip(f) {
+    return '<div class="src">' + chipCode(f.code) + '<span class="src-t"><span class="src-k">Ficha de onde saiu a resposta</span>' + esc(f.title) + '</span>' + btn(f.code === 'SVC-094' ? 'semficha' : 'ficha', f.code, 'Abrir ficha') + '</div>';
+  }
+  function resItem(n, f) {
+    return '<li><div class="res-h"><span class="res-n">' + n + '.</span>' + chipCode(f.code) + '<span class="res-t">' + esc(f.title) + '</span></div>'
+      + '<div class="tags">' + f.tags.slice(0, 5).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>'
+      + '<div class="res-a">' + btn(f.code === 'SVC-094' ? 'semficha' : 'ficha', f.code, 'Abrir ficha')
+      + (f.code === 'SVC-080' ? btn('tab', 'triagem', 'Perguntas de triagem', 'lnk') : '') + '</div></li>';
+  }
+  var OKI = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  // Reasons 1 to 3 are about the ficha (its área's «Responsável da informação»); 4 and 5 are about the answer (the IT contact).
+  function paraTI(m) { return m >= 3; }
+  // The question «A que ficha se refere?» is asked only for a reason about the ficha, on an answer that cites two or more.
+  function fbAsk(fb, srcs) { return fb.m != null && !paraTI(fb.m) && srcs.length > 1; }
+  function fbSel(fb, srcs) { return srcs.filter(function (f) { return fb.f && fb.f[f.code]; }).map(function (f) { return f.code; }); }
+  function fbReady(fb, srcs) { return fb.m != null && (!fbAsk(fb, srcs) || fbSel(fb, srcs).length > 0); }
+  function fbRow(it, i, note) {
+    var fb = it.fb, srcs = srcsOf(it), h = '<div class="fb" role="group" aria-label="A informação da resposta">';
+    if (fb && (fb.s === 'ok' || fb.s === 'no')) {
+      var alt = btn('fb', i + ':alt', 'Alterar', 'lnk');
+      h += '<div style="display:flex;align-items:flex-start;gap:6px;font-size:14px" role="status"><span style="flex:none;margin-top:3px">' + OKI + '</span><div style="flex:1;min-width:0">'
+        + (fb.s === 'ok'
+          ? '<div class="row" style="gap:6px 16px"><span>Registado: informação completa</span>' + alt + '</div>'
+          : '<div>Registado: informação incompleta · ' + esc(MOTIVOS[fb.m]) + '</div><div class="row small" style="gap:4px 16px;margin-top:4px;font-size:13px"><span>' + (paraTI(fb.m) ? 'Email enviado ao contacto de informática.' : fb.c && fb.c.length > 1 ? 'Emails enviados: ' + fb.c.join(', ') + '.' : 'Email enviado ao Responsável da informação da área.') + '</span>' + alt + '</div>')
+        + '</div></div>';
+    } else {
+      var ed = !!fb;
+      h += '<p class="muted" style="margin:0 0 8px;font-size:14px">A informação estava completa?</p><div class="row" style="gap:8px">'
+        + btn('fb', i + ':ok', 'Informação completa')
+        + '<button type="button" class="btn sm" data-act="fb" data-arg="' + i + ':no" aria-expanded="' + ed + '" aria-controls="fb-m-' + i + '">Informação incompleta</button></div>';
+      if (ed) {
+        var ask = fbAsk(fb, srcs), sel = fbSel(fb, srcs);
+        var line = fb.m == null ? '' : paraTI(fb.m) ? 'Ao guardar, o contacto de informática recebe um email com a pergunta e a resposta: o problema é da resposta, não da ficha.'
+          : sel.length > 1 ? 'Ao guardar, segue um email por ficha para o Responsável da informação de cada área, com a pergunta e a resposta.'
+          : !ask || sel.length ? 'Ao guardar, o Responsável da informação desta área recebe um email com a pergunta e a resposta, a pedir a revisão da ficha.' : '';
+        h += '<div id="fb-m-' + i + '" style="margin-top:12px"><label class="fld-l" style="font-size:14px" for="fb-s-' + i + '">O que faltou?</label>'
+          + '<div class="row" style="gap:8px;flex-wrap:nowrap;margin-top:6px"><select class="fld" id="fb-s-' + i + '" data-fb="' + i + '" style="flex:1;min-width:0;height:40px;margin-top:0;font-size:15px"><option value="">Escolha o motivo</option>'
+          + MOTIVOS.map(function (m, k) { return '<option value="' + k + '"' + (fb.m === k ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('')
+          + '</select><button type="button" class="btn ink" data-act="fb" data-arg="' + i + ':save"' + (fbReady(fb, srcs) ? '' : ' disabled') + '>Guardar</button></div>'
+          + (ask ? '<fieldset class="fb-f"><legend class="fld-l">A que ficha se refere?</legend><p class="small">Pode escolher mais de uma.</p>'
+            + srcs.map(function (f) { return '<label><input type="checkbox" data-fbf="' + i + ':' + f.code + '"' + (fb.f && fb.f[f.code] ? ' checked' : '') + '>' + chipCode(f.code) + '<span class="src-t">' + esc(f.title) + '</span></label>'; }).join('') + '</fieldset>' : '')
+          + (line ? '<p class="small" style="margin:8px 0 0;font-size:13px" role="status">' + line + '</p>' : '')
+          + '</div>';
+      }
+    }
+    if (note) h += '<p class="small" style="margin:8px 0 0;font-size:13px">Fica registado com a pergunta e segue por email, sem dados que identifiquem o cidadão. Nada é escrito no registo.</p>';
+    return h + '</div>';
+  }
+  function vThread() {
+    var h = '', lastA = -1;
+    S.thread.forEach(function (it, i) { if (it.t === 'a') lastA = i; });
+    S.thread.forEach(function (it, i) {
+      if (it.t === 'q') { h += '<div class="q"><div>' + esc(it.x) + '</div></div>'; return; }
+      if (it.t === 'a') {
+        var a = ANSWERS[it.id], ac = F080.acoes[a.acao - 1], srcs = srcsOf(it);
+        h += '<div class="a"><p class="a-k">Resposta</p>' + a.p.map(function (p) { return '<p>' + p + '</p>'; }).join('');
+        h += srcs.map(srcChip).join('');
+        h += '<p class="small" style="margin:8px 0 0;font-size:13px">' + (srcs.length > 1 ? 'Resposta escrita a partir destas fichas. Em caso de dúvida, vale o que está nas fichas.' : 'Resposta escrita a partir desta ficha. Em caso de dúvida, vale o que está na ficha.') + '</p>';
+        h += fbRow(it, i, i === lastA);
+        if (!ac) {
+          // No action is suggested for an answer that draws on more than one ficha.
+        } else if (it.off) {
+          h += '<div class="sug"><span class="sug-k">Sugestão posta de parte</span><div class="row" style="margin-top:8px;gap:8px 16px">' + btn('tab', 'triagem', 'Começar pelas perguntas de triagem') + btn('tab', 'acoes', 'Ver todas as ações', 'lnk') + '</div></div>';
+        } else {
+          h += '<div class="sug"><span class="sug-k">Sugestão</span><p>Pela pergunta, parece aplicar-se:</p><b>Ficha ' + F080.code + ' · Ação ' + ac.n + ' - ' + esc(ac.t) + '</b>'
+            + '<div class="row" style="gap:8px">' + btn('acao', ac.n, 'Seguir esta ação', 'btn sm ink') + btn('tab', 'acoes', 'Ver todas as ações') + btn('off', i, 'Não se aplica', 'lnk') + '</div>'
+            + '<div style="margin-top:10px">' + btn('tab', 'triagem', 'Começar pelas perguntas de triagem', 'lnk') + '</div></div>';
+        }
+        h += '</div>'; return;
+      }
+      if (it.t === 'nc') {
+        h += '<div class="a"><p class="a-k">Sem resposta nas fichas</p><p>Não encontrei resposta a esta pergunta nas fichas da Base de Conhecimento, por isso não respondo.</p>'
+          + '<p class="small" style="margin:0;font-size:13px">Esta pergunta fica registada como informação em falta.</p>'
+          + '<p style="font-weight:600;margin-top:16px">As fichas mais próximas, pela pesquisa</p><ul class="res" style="margin-top:4px">'
+          + resItem(1, OTHERS[1]) + resItem(2, F080) + resItem(3, OTHERS[0]) + '</ul>'
+          + '<p class="small" style="margin-top:12px">Se nenhuma servir, experimente outras palavras ou pergunte a um colega ou ao Coordenador.</p></div>';
+        return;
+      }
+      if (it.t === 'res') {
+        h += '<div class="a"><p class="a-k">Fichas encontradas</p><p>3 fichas, da mais próxima para a menos próxima.</p><ul class="res" style="margin-top:4px">'
+          + resItem(1, F080) + resItem(2, OTHERS[0]) + resItem(3, OTHERS[1]) + '</ul></div>';
+      }
+    });
+    return h;
+  }
+
+  function backRow() {
+    var has = S.thread.length > 0;
+    return '<div class="back">' + btn(has ? 'conversa' : 'nova', '', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>' + (has ? (S.mode === 'pesquisa' ? 'Voltar aos resultados' : 'Voltar à conversa') : 'Voltar ao início'), 'lnk')
+      + '<a class="lnk" href="#" data-act="ext" style="font-weight:500">Abrir o original no BookStack' + EXT + '</a></div>';
+  }
+
+  function vFicha() {
+    if (S.ficha === 'SVC-082') {
+      return backRow() + '<div class="row">' + chipCode(F082.code) + '</div><h3 class="f-title">' + F082.title + '</h3>'
+        + '<div class="quiet">' + INFO + '<span>O modo guiado não está disponível para esta ficha. O texto aparece tal como está escrito na Base de Conhecimento.</span></div>'
+        + '<div class="plain">' + esc(F082.plain) + '</div>';
+    }
+    var f = F080, h = backRow();
+    h += '<div class="row">' + chipCode(f.code) + '</div><h3 class="f-title">' + esc(f.title) + '</h3>';
+    var tabs = [['resumo', 'Resumo'], ['triagem', 'Perguntas de triagem'], ['acoes', 'Ações'], ['contactos', 'Contactos'], ['condicoes', 'Condições']];
+    h += '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (S.tab === t[0]) + '" data-act="tab" data-arg="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    if (S.tab === 'resumo') h += tResumo(f);
+    if (S.tab === 'triagem') h += tTriagem(f);
+    if (S.tab === 'acoes') h += S.acao ? tAcao(f, S.acao) : tAcoes(f);
+    if (S.tab === 'contactos') h += tContactos(f);
+    if (S.tab === 'condicoes') h += tCond(f);
+    return h;
+  }
+  function ul(a) { return '<ul>' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; }
+  function tResumo(f) {
+    return '<div class="sec"><p>' + f.resumo + '</p>'
+      + '<dl class="f-meta"><dt>Nível máximo de atendimento no ESC</dt><dd><b>' + f.nivel + '</b></dd><dt>Classificação no Portal</dt><dd>' + esc(f.classif) + '</dd></dl></div>'
+      + '<div class="sec"><h3>O papel do Espaço Santa Casa</h3><div class="two"><div><h4>O que faz</h4>' + ul(f.faz) + '</div><div class="no"><h4>O que NÃO faz</h4>' + ul(f.naofaz) + '</div></div></div>'
+      + '<div class="sec"><h3>A quem se destina</h3><p>' + f.destina + '</p><p>Programas e a quem servem:</p>' + ul(f.programas) + '</div>'
+      + '<div class="sec row" style="gap:8px">' + btn('tab', 'triagem', 'Começar pelas perguntas de triagem', 'btn sm ink') + btn('tab', 'acoes', 'Ver as ações') + '</div>';
+  }
+  function acList(f) {
+    return '<ul class="acts">' + f.acoes.map(function (a) {
+      var tk = (S.ticks[a.n] || []).filter(Boolean).length;
+      return '<li><span>Ação ' + a.n + ' - ' + esc(a.t) + (tk ? '<span class="small" style="display:block;font-weight:400">' + tk + ' de ' + a.steps.length + ' passos assinalados</span>' : '') + '</span>' + btn('acao', a.n, tk ? 'Continuar' : 'Seguir') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function tTriagem(f) {
+    var h = '<div class="sec"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Perguntas de triagem</h3>' + btn('limpar', '', 'Limpar respostas', 'lnk') + '</div>'
+      + '<p class="small" style="margin:4px 0 12px">As perguntas e o que se segue estão pelas palavras da ficha.</p>';
+    var indicada = 0, todas = true;
+    f.triagem.forEach(function (t, i) {
+      var r = S.tri[i];
+      if (!r) todas = false;
+      h += '<div class="tq"><div class="tq-r"><span class="tq-t">' + esc(t.q) + '</span><div class="seg" role="group" aria-label="Resposta">'
+        + '<button type="button" aria-pressed="' + (r === 's') + '" data-act="tri" data-arg="' + i + ':s">Sim</button><button type="button" aria-pressed="' + (r === 'n') + '" data-act="tri" data-arg="' + i + ':n">Não</button></div></div>';
+      if (r && r === t.on) {
+        if (t.acao) indicada = t.acao;
+        h += '<div class="out"><span class="out-k">A ficha indica</span>' + t.out
+          + (t.next.length ? '<div class="row" style="gap:8px">' + t.next.map(function (n, k) { return btn(n[0], n[1], n[2], k === 0 ? 'btn sm ink' : 'btn sm'); }).join('') + '</div>' : '') + '</div>';
+      } else if (r) {
+        h += '<p class="silent">A ficha não indica nada para esta resposta.</p>';
+      }
+      h += '</div>';
+    });
+    h += '</div><div class="sec"><h3>' + (indicada ? 'Ou escolha outra ação' : 'Escolha a ação') + '</h3><p class="small" style="margin:0">'
+      + (indicada ? 'A ficha indica a Ação ' + indicada + ' para estas respostas. As outras continuam disponíveis.'
+        : (todas ? 'A ficha não indica uma ação para estas respostas. Escolha a que se aplica.' : 'Pode escolher a ação a qualquer momento, sem responder a tudo.')) + '</p>' + acList(f) + '</div>';
+    return h;
+  }
+  function tAcoes(f) {
+    return '<div class="sec"><h3>Ações</h3>' + acList(f) + '</div><div class="sec"><h3>Documentos necessários</h3><p>' + f.docs + '</p></div>'
+      + '<div class="sec">' + btn('tab', 'triagem', 'Ir para as perguntas de triagem', 'lnk') + '</div>';
+  }
+  function tAcao(f, n) {
+    var a = f.acoes[n - 1], tk = S.ticks[n] || [], done = a.steps.filter(function (_, i) { return tk[i]; }).length;
+    var h = '<div class="sec"><div class="row" style="gap:8px 20px">' + btn('tab', 'triagem', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Perguntas de triagem', 'lnk') + btn('acoes', '', 'Todas as ações', 'lnk') + '</div>'
+      + '<h3 style="margin-top:14px;font-size:16px">Ação ' + a.n + ' - ' + esc(a.t) + '</h3>'
+      + '<div class="prog"><span>' + done + ' de ' + a.steps.length + '</span><div><i style="width:' + Math.round(100 * done / a.steps.length) + '%"></i></div></div>'
+      + '<p class="small" style="margin:0">Passos pelas palavras da ficha.</p><ol class="steps">';
+    a.steps.forEach(function (s, i) {
+      h += '<li class="' + (tk[i] ? 'done' : '') + '"><label><input type="checkbox" data-step="' + n + ':' + i + '"' + (tk[i] ? ' checked' : '') + '><span class="n">' + (i + 1) + '.</span><span class="t">' + s + '</span></label></li>';
+    });
+    h += '</ol>';
+    if (done === a.steps.length) h += '<div class="done-note">Passos todos assinalados. Nada ficou escrito no registo: a classificação e o fecho fazem-se no registo, como sempre.</div>';
+    return h + '</div>';
+  }
+  function tContactos(f) {
+    var BAN = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>';
+    var OK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    var h = '<div class="sec"><h3>Lista de contactos</h3><p class="small" style="margin:0 0 12px">A marca de cada linha é a que a ficha lhe dá. Onde não há marca, a ficha não diz.</p>';
+    f.contactos.forEach(function (c) {
+      h += '<div class="ct ' + c.m + '"><div class="ct-h"><span class="ct-c">' + c.c + '</span>'
+        + (c.m === 'no' ? '<span class="chip solid">' + BAN + 'Não dar ao utente</span>' : c.m === 'yes' ? '<span class="chip">' + OK + 'Dar ao utente</span>' : '')
+        + '</div><p class="ct-v">' + c.v + '</p><p class="ct-w">' + c.w + '</p></div>';
+    });
+    return h + '</div>';
+  }
+  function tCond(f) {
+    var h = '<div class="sec"><h3>Condições e encaminhamento</h3>';
+    f.cond.forEach(function (c) { h += '<p style="margin-top:12px"><b>' + c[0] + ':</b> ' + (Array.isArray(c[1]) ? '</p>' + ul(c[1]) : c[1] + '</p>'); });
+    h += '</div><div class="sec"><h3>Informação Institucional</h3><dl class="f-meta" style="grid-template-columns:200px minmax(0,1fr);font-size:14.5px">' + f.inst.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div>';
+    return h;
+  }
+
+  var pt = document.getElementById('pt'), body = document.getElementById('kb-body'), toastEl = document.getElementById('toast'), toastT;
+  function render(keepScroll) {
+    pt.classList.toggle('kb-open', S.open);
+    document.getElementById('kb-toggle').setAttribute('aria-expanded', S.open ? 'true' : 'false');
+    var st = document.getElementById('kb-state');
+    st.className = 'kb-state' + (S.mode === 'pesquisa' ? ' only' : '');
+    st.innerHTML = '<i></i><span>' + (S.mode === 'pesquisa'
+      ? 'A funcionar só com a pesquisa nas fichas. As respostas escritas não estão disponíveis de momento; as perguntas de triagem e as ações funcionam como sempre.'
+      : 'Respostas escritas por inteligência artificial a partir das fichas, com a ficha indicada.') + '</span>';
+    document.getElementById('kb-send').textContent = S.mode === 'pesquisa' ? 'Procurar' : 'Perguntar';
+    document.getElementById('kb-in').placeholder = S.mode === 'pesquisa' ? 'Escreva o que procura, sem dados do cidadão' : 'Escreva a pergunta, sem dados do cidadão';
+    var top = body.scrollTop;
+    body.innerHTML = S.view === 'vazio' ? vEmpty() : S.view === 'conversa' ? vThread() : vFicha();
+    body.scrollTop = keepScroll ? top : (S.view === 'conversa' && S.thread.length > 2 ? body.scrollHeight : 0);
+    var n = screenOf(S);
+    [].forEach.call(document.querySelectorAll('[data-ecra]'), function (b) { b.setAttribute('aria-current', String(Number(b.getAttribute('data-ecra')) === n)); });
+  }
+  function showFb() {
+    var fb = body.querySelector('.fb'); if (!fb) return;
+    var bt = body.getBoundingClientRect().top;
+    var d = fb.getBoundingClientRect().bottom - (bt + body.clientHeight) + 16;
+    if (d <= 0) return;
+    // Scroll just far enough, then on to the next whole element, so that nothing is cut at the top of the panel.
+    var want = body.scrollTop + d, best = null;
+    [].forEach.call(body.querySelectorAll('.q, .a > *'), function (el) {
+      var t = el.getBoundingClientRect().top - bt + body.scrollTop;
+      if (t >= want && (best === null || t < best)) best = t;
+    });
+    var to = best === null ? want : best - 8, short = to - (body.scrollHeight - body.clientHeight);
+    if (short > 0) { var sp = document.createElement('div'); sp.style.height = Math.ceil(short) + 'px'; sp.setAttribute('aria-hidden', 'true'); body.appendChild(sp); }
+    body.scrollTop = to;
+  }
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.hidden = true; }, 2600);
+  }
+  function ask(text, kind) {
+    S.open = true; S.view = 'conversa';
+    S.thread.push({ t: 'q', x: text });
+    if (S.mode === 'pesquisa') S.thread.push({ t: 'res', x: text });
+    else if (kind === 'nc') S.thread.push({ t: 'nc' });
+    else S.thread.push({ t: 'a', id: kind });
+  }
+  function classify(text) {
+    var x = text.toLowerCase();
+    if (/candidat(ou|ei)|resultado|selecionad/.test(x)) return 'a2';
+    if (/institui/.test(x) && /financiamento/.test(x)) return 'a3';
+    if (/ideia|projeto|negócio|negocio|empreend|impacto|startup|programa|bolsa/.test(x) && !/empresta/.test(x)) return 'a1';
+    return 'nc';
+  }
+
+  function act(a, arg, el) {
+    var keep = false;
+    switch (a) {
+      case 'noop': toast('Este protótipo mostra só o painel da Base de Conhecimento.'); return;
+      case 'ext': toast('No portal, esta ligação abre noutra janela. No protótipo não abre nada.'); return;
+      case 'semficha': toast('A ficha ' + arg + ' não faz parte deste protótipo.'); return;
+      case 'toggle': S.open = !S.open; break;
+      case 'open': S.open = true; break;
+      case 'close': S.open = false; break;
+      case 'nova': S.view = 'vazio'; S.thread = []; break;
+      case 'conversa': S.view = 'conversa'; break;
+      case 'ex': ask(EXAMPLES[arg][0], EXAMPLES[arg][1]); break;
+      case 'ficha': S.view = 'ficha'; S.ficha = arg; S.tab = 'resumo'; S.acao = 0; break;
+      case 'tab': S.view = 'ficha'; S.ficha = 'SVC-080'; S.tab = arg; S.acao = 0; break;
+      case 'acoes': S.tab = 'acoes'; S.acao = 0; break;
+      case 'acao': S.view = 'ficha'; S.ficha = 'SVC-080'; S.tab = 'acoes'; S.acao = Number(arg); break;
+      case 'off': S.thread[arg].off = true; keep = true; break;
+      case 'fb':
+        var q = arg.split(':'), item = S.thread[q[0]], cur = item.fb;
+        if (q[1] === 'ok') item.fb = { s: 'ok' };
+        else if (q[1] === 'no') { if (cur && cur.s === 'edit') delete item.fb; else item.fb = { s: 'edit', m: null, f: {} }; }
+        else if (q[1] === 'save') { var ss = srcsOf(item); if (!cur || !fbReady(cur, ss)) return; item.fb = { s: 'no', m: cur.m, f: cur.f, c: fbAsk(cur, ss) ? fbSel(cur, ss) : [] }; }
+        else if (q[1] === 'alt') { if (cur.s === 'no') item.fb = { s: 'edit', m: cur.m, f: cur.f || {} }; else delete item.fb; }
+        render(true); showFb(); return;
+      case 'tri': var p = arg.split(':'); if (S.tri[p[0]] === p[1]) delete S.tri[p[0]]; else S.tri[p[0]] = p[1]; keep = true; break;
+      case 'limpar': S.tri = {}; keep = true; break;
+      default: return;
+    }
+    render(keep);
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (el) { e.preventDefault(); act(el.getAttribute('data-act'), el.getAttribute('data-arg'), el); return; }
+    var sc = e.target.closest('[data-ecra]');
+    if (sc) { go(Number(sc.getAttribute('data-ecra'))); return; }
+    var a = e.target.closest('a[href="#"]');
+    if (a) e.preventDefault();
+  });
+  document.addEventListener('change', function (e) {
+    var fbi = e.target.getAttribute && e.target.getAttribute('data-fb');
+    if (fbi !== null && fbi !== undefined) {
+      var it = S.thread[fbi], v = e.target.value;
+      if (it && it.fb) { it.fb.m = v === '' ? null : Number(v); render(true); showFb(); var sel = document.getElementById('fb-s-' + fbi); if (sel) sel.focus(); }
+      return;
+    }
+    var ff = e.target.getAttribute && e.target.getAttribute('data-fbf');
+    if (ff) {
+      var k = ff.split(':'), ft = S.thread[k[0]];
+      if (ft && ft.fb) { ft.fb.f = ft.fb.f || {}; ft.fb.f[k[1]] = e.target.checked; render(true); showFb(); var cb = body.querySelector('[data-fbf="' + ff + '"]'); if (cb) cb.focus(); }
+      return;
+    }
+    var s = e.target.getAttribute && e.target.getAttribute('data-step');
+    if (!s) return;
+    var p = s.split(':'); S.ticks[p[0]] = S.ticks[p[0]] || []; S.ticks[p[0]][p[1]] = e.target.checked;
+    render(true);
+  });
+  document.getElementById('kb-ask').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var i = document.getElementById('kb-in'), v = i.value.trim();
+    if (!v) return;
+    i.value = ''; ask(v, classify(v)); render();
+  });
+
+  function go(n) {
+    S = preset(n);
+    try { history.replaceState(null, '', '#/ecra/' + n); } catch (err) {}
+    render();
+    if (n === 10 || n === 11) showFb();
+  }
+
+  // ---------- the screen index and the legend ----------
+  var idx = document.getElementById('ps-idx'), leg = document.getElementById('ps-legend');
+  LEGEND.forEach(function (t, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = i + 1; b.title = t; b.setAttribute('data-ecra', i + 1); b.setAttribute('aria-label', 'Ecrã ' + (i + 1));
+    idx.appendChild(b);
+    var li = document.createElement('li');
+    li.setAttribute('data-ecra', i + 1);
+    li.innerHTML = '<b>' + (i + 1) + '</b><span>' + esc(t) + '</span>';
+    leg.appendChild(li);
+  });
+  var m = /^#\/ecra\/([1-9]|1[01])$/.exec(location.hash);
+  go(m ? Number(m[1]) : 1);
+})();
+</script>
+</body>
+</html>
